@@ -15,10 +15,10 @@ with sync_playwright() as pw:
         page.add_script_tag(path=script)
     print(browser.version)
     for c, versions in zip(cases, [[3,4],[6],[5,6]], strict=True):
-        url = c["url"]
+        url = c["data"]
         overlay = core._make_text_overlay(
             [core._text_bitmap(t) for t in c["text"]],
-            core._normalize_colors(c["colors"], len(c["text"])), c["mode"])
+            core._normalize_colors(c["colors"], len(c["text"])), c["background"])
         rows = page.evaluate("args=>probe(...args)", [c, versions])
         for v in versions:
             masks = [[] for _ in range(8)]
@@ -43,17 +43,17 @@ with sync_playwright() as pw:
                     return jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'})?.data===url;
                 })""",[rgba,n,url])
                 def zx(mat):
-                    return [core._decodes_exactly(core._render(mat, box_size=s),url) for s in (4,16)]
+                    return [core._decodes_exactly(core._render(mat, scale=s),url) for s in (4,16)]
                 checks = r["pass"] + zx(other) + js + zx(matrix)
                 for passed, accepted in zip(checks,masks):
                     if passed:
                         accepted.append(m)
-            print(c["mode"],v,masks,flush=True)
+            print(c["background"],v,masks,flush=True)
         times = [[],[]]
         winners = [set(),set()]
         for i in range(8):
             for rank in (i%2,1-i%2):
-                ms,mask,score = page.evaluate("args=>benchmark(...args)",[c,core._RESILIENCE_PROFILES,rank])
+                ms,mask,score,*_ = page.evaluate("args=>benchmark(...args)",[c,core._RESILIENCE_PROFILES,rank])
                 if i:
                     times[rank].append(ms)
                     winners[rank].add((mask,score))

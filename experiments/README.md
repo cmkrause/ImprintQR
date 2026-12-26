@@ -1,5 +1,7 @@
 # Encoder and mask experiments
 
+> Historical results reflect the settings tested at the time. See [current API defaults](../README.md#shared-options) for new projects.
+
 These probes use the three shared fixtures in their original order. Run from the repository root with Node 24 and Python 3.12 in an isolated environment.
 
 ```sh

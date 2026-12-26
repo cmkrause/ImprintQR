@@ -9,7 +9,7 @@ js = """
 import {generate} from 'imprintqr';
 import jsQR from 'jsqr';
 const {url,lines,mode}=JSON.parse(process.argv[1]);
-const qr=await generate(url,lines,mode,undefined,'byte');
+const qr=await generate({data:url,text:lines.map(l=>l.text),colors:lines.map(l=>l.color),background:mode,profile:'fast'});
 const data=Buffer.from(await new Response(process.stdin).arrayBuffer());
 const side=Math.sqrt(data.length/4);
 console.log(JSON.stringify([qr.version,qr.mask,Buffer.from(qr.pixels).toString('hex'),
@@ -22,7 +22,7 @@ with open('experiments/attendance.csv','w') as out:
     for i,(url,label) in enumerate(zip(urls,labels,strict=True)):
         mode=['outline','boxes','box'][i%3]
         lines=[dict(text=t,color=['#0054a4','#f58220'][j%2]) for j,t in enumerate(label.split('|'))]
-        qr=generate(url,[l['color'] for l in lines],label.split('|'),mode,encoding='byte')
+        qr=generate(url,label.split('|'),colors=[l['color'] for l in lines],background=mode,profile='fast')
         payload=json.dumps(dict(url=url,lines=lines,mode=mode))
         v,m,pixels,ok=json.loads(subprocess.check_output(['node','--input-type=module','-e',js,payload],
             input=qr.render(6).convert('RGBA').tobytes()))

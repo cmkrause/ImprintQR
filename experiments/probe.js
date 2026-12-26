@@ -1,5 +1,5 @@
 async function probe(c, versions) {
-  const {url,mode,text,colors}=c;
+  const {data:url,background:mode,text,colors}=c;
   const lines=text.map((text,i)=>({text,color:colors[i]}));
   const font=await engine.loadTiny5();
   const overlay=engine.makeOverlay(text.map(t=>engine.textBitmap(t,font)), lines, mode);
@@ -18,10 +18,10 @@ async function probe(c, versions) {
 }
 
 async function benchmark(c, profiles, rank) {
-  const {url,mode,text,colors}=c;
+  const {data:url,background:mode,text,colors}=c;
   const lines=text.map((text,i)=>({text,color:colors[i]}));
   const start=performance.now();
-  const first=await engine.generate(url,lines,mode);
+  const first=await engine.generate({data:url,text,colors,background:mode,encoding:"auto",profile:"fast"});
   const fast=performance.now()-start; let chosen=first.pixels;
   let best=first.mask, score=-1;
   if(rank){

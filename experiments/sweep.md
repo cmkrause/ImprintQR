@@ -1,5 +1,7 @@
 # Mask ranking and encoder compatibility
 
+> Historical results reflect the settings tested at the time. See [current API defaults](../README.md#shared-options) for new projects.
+
 ## Reproduction
 
 Use the [browser experiment setup](README.md), including the probe build. Install Python qrcode 8.3.1 alongside the other experimental dependencies. Run from the repository root.

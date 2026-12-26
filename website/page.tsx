@@ -28,7 +28,10 @@ export default function Home() {
   const generate = useCallback(async () => {
     setBusy(true); setError(null); setProgress(null);
     try {
-      setResult(await generateQR(url, lines.map(({ text, color }) => ({ text, color })), mode, setProgress, "auto", resilient ? "resilient" : "fast"));
+      setResult(await generateQR({
+        data: url, text: lines.map(line => line.text), colors: lines.map(line => line.color),
+        background: mode, onProgress: setProgress, profile: resilient ? "resilient" : "fast",
+      }));
     } catch (caught) {
       setResult(null); setError(caught instanceof Error ? caught.message : "The QR code could not be generated.");
     } finally { setBusy(false); }

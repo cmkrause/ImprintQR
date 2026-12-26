@@ -1,5 +1,7 @@
 # Initial comparison
 
+> Historical results reflect the settings tested at the time. See [current API defaults](../README.md#shared-options) for new projects.
+
 Compared the August 17 Python generator with Studio revision cfcf8c4. The attendance application, forms, batch jobs, templates and desktop dependencies are excluded from this project.
 
 | Decision | Original Python | Original Studio | Current behavior |

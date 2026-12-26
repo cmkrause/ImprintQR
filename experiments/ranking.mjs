@@ -10,11 +10,11 @@ await build({stdin:{contents:full,loader:"ts",resolveDir:process.cwd()+"/javascr
   bundle:true,format:"esm",outfile:"build/exhaustive.mjs"});
 const reference=await import("../build/exhaustive.mjs");
 for(const mode of ["box","boxes","outline"]) for(const text of ["LAB","MAP"]){
-  const args=["https://example.org/field/27",[{text,color:"#193555"}],mode,undefined,"byte","resilient"];
+  const args={data:"https://example.org/field/27",text,colors:"#193555",background:mode};
   const start=performance.now();
-  const result=await generate(...args);
+  const result=await generate(args);
   const mid=performance.now();
-  const expected=await reference.generate(...args);
+  const expected=await reference.generate(args);
   assert.deepEqual(result,expected);
   console.log(mode,text,result.mask,Math.round(mid-start),Math.round(performance.now()-mid));
 }

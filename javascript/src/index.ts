@@ -3,7 +3,7 @@ export type Profile = "fast" | "resilient";
 import type QRCodeTypes from "qrcode";
 
 export type BackgroundMode = "box" | "boxes" | "outline";
-export interface TextLine { text: string; color: string }
+interface TextLine { text: string; color: string }
 export interface GenerationProgress { version: number; errorCorrection: string; attempts: number }
 export interface QRResult {
   pixels: Uint8ClampedArray;
@@ -164,10 +164,27 @@ function decoderImage(modulePixels: Uint8ClampedArray, moduleCount: number, scal
 
 const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-export async function generate(url: string, lines: TextLine[], mode: BackgroundMode, onProgress?: (progress: GenerationProgress) => void, encoding: "auto" | "byte" = "auto", profile: Profile = "fast"): Promise<QRResult> {
+export interface GenerateOptions {
+  data: string;
+  text: string | string[];
+  colors?: string | string[];
+  background?: BackgroundMode;
+  encoding?: "auto" | "byte";
+  profile?: Profile;
+  onProgress?: (progress: GenerationProgress) => void;
+}
+
+export async function generate({
+  data: payloadText, text, colors = "#000000", background: mode = "box",
+  encoding = "byte", profile = "resilient", onProgress,
+}: GenerateOptions): Promise<QRResult> {
+  const labels = Array.isArray(text) ? text : [text];
+  if (Array.isArray(colors) && colors.length !== labels.length)
+    throw new Error("Supply one color per text line");
+  const lines = labels.map((text, i) => ({ text, color: Array.isArray(colors) ? colors[i] : colors }));
   if (profile !== "fast" && profile !== "resilient") throw new Error("Invalid profile");
   if (!["box","boxes","outline"].includes(mode)) throw new Error("Invalid background mode");
-  if (!url.trim()) throw new Error("Enter a URL to encode.");
+  if (!payloadText.trim()) throw new Error("Enter data to encode.");
   if (!lines.length || lines.some((line) => !line.text.trim())) throw new Error("Every text line must contain a visible character.");
   const [font, { default: QRCode }, { default: jsQR }] = await Promise.all([
     loadTiny5(),
@@ -176,7 +193,7 @@ export async function generate(url: string, lines: TextLine[], mode: BackgroundM
   ]);
   if (encoding !== "auto" && encoding !== "byte") throw new Error("Invalid encoding");
   const payload: string | QRCodeTypes.QRCodeSegment[] = encoding === "byte"
-    ? [{ mode: "byte", data: new TextEncoder().encode(url) }] : url;
+    ? [{ mode: "byte", data: new TextEncoder().encode(payloadText) }] : payloadText;
   const overlay = makeOverlay(lines.map((line) => textBitmap(line.text, font)), lines, mode);
   if (overlay.width > 177 || overlay.height > 177) throw new Error("The text is larger than a Version 40 QR code can contain.");
   let attempts = 0;
@@ -194,7 +211,7 @@ export async function generate(url: string, lines: TextLine[], mode: BackgroundM
       attempts++; onProgress?.({ version, errorCorrection, attempts });
       const validation = decoderImage(pixels, qr.modules.size);
       const decoded = jsQR(validation.data, validation.width, validation.height, { inversionAttempts: "dontInvert" });
-      if (decoded?.data === url) {
+      if (decoded?.data === payloadText) {
         const result = { pixels, moduleCount: qr.modules.size, version, errorCorrection, mask, attempts };
         if (profile === "fast") return result;
         valid.push(result);
@@ -214,7 +231,7 @@ export async function generate(url: string, lines: TextLine[], mode: BackgroundM
         const [scale, sigma, angle] = profiles[i];
         const image = decoderImage(q.pixels,q.moduleCount,scale);
         const data = sample(image.data,image.width,sigma,angle);
-        if (jsQR(data,image.width,image.height,{inversionAttempts:"dontInvert"})?.data===url)
+        if (jsQR(data,image.width,image.height,{inversionAttempts:"dontInvert"})?.data===payloadText)
           score += i+1;
         await nextFrame();
       }
@@ -226,7 +243,7 @@ export async function generate(url: string, lines: TextLine[], mode: BackgroundM
   throw new Error("No candidate through Version 40 decoded successfully. Try fewer or shorter lines, a darker color, or a tighter background mode.");
 }
 
-export function drawResult(canvas: HTMLCanvasElement, result: QRResult, scale = 12, border = 4) {
+export function drawResult(canvas: HTMLCanvasElement, result: QRResult, scale = 16, border = 4) {
   if (!Number.isInteger(scale) || scale < 1 || !Number.isInteger(border) || border < 4) throw new Error("Invalid scale or border");
   const image = decoderImage(result.pixels, result.moduleCount, scale, border);
   canvas.width = image.width; canvas.height = image.height;

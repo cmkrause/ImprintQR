@@ -1,5 +1,7 @@
 # Phase 1 · Attendance and encoding checks
 
+> Historical results reflect the settings tested at the time. See [current API defaults](../README.md#shared-options) for new projects.
+
 The new byte option uses public Python qrcode and npm qrcode APIs. Original auto behavior is preserved. All data is synthetic. No student data or live form IDs are required.
 
 - [Raw comparison](encoder-results.csv) covers six payloads at all four correction levels with mask zero. All 24 byte grids matched exactly. The four simulated form URLs span 140–652 bytes. Both auto encoders and byte mode needed the same minimum versions for those URLs. The numeric-heavy 340-byte case grew from JS auto version 12 to byte version 20 at H. Segno also chose version 20.

@@ -11,7 +11,7 @@ From the repository root, run `python -m pip install ./python` in a virtual envi
 ```python
 from imprintqr import generate
 
-qr = generate("https://example.com", "#0054a4", "MENU", text_background="outline")
+qr = generate(data="https://example.com", text="MENU", colors="#0054a4", background="outline")
 qr.save("menu.png")
 print(qr.version, qr.error_correction, qr.mask)
 ```
@@ -28,8 +28,9 @@ The build emits a typed ES module and a standalone browser script. Copy `javascr
 <canvas id="code"></canvas>
 <script src="./imprintqr.min.js"></script>
 <script type="module">
-  const qr = await ImprintQR.generate("https://example.com",
-    [{ text: "MENU", color: "#0054a4" }], "outline");
+  const qr = await ImprintQR.generate({
+    data: "https://example.com", text: "MENU", colors: "#0054a4", background: "outline"
+  });
   ImprintQR.drawResult(document.querySelector("#code"), qr);
 </script>
 ```
@@ -47,13 +48,23 @@ Inspired by [Aaron Parecki’s Vanity-QRCODE project](https://aaronparecki.com/2
 
 See the [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.md).
 
-For optional shared UTF-8 byte encoding, see the [encoding policy](specification/algorithm.md#encoding-policy) and [attendance validation](experiments/phase1.md).
+## Shared options
 
-## Choosing a profile
+Python accepts positional `data` and `text` followed by keyword-only options. JavaScript takes one options object and also accepts an optional `onProgress` callback. The [shared examples](test-vectors/cases.json) work directly with Python `generate(**case)` and JavaScript `await generate(options)`.
 
-Fast takes the first cleanly decoded mask. Resilient compares clean masks under simulated blur, rotation and reduced resolution. Both prioritize compact size and then correction level. Python defaults to resilient. JavaScript and Studio default to fast. Enable **Resilient mode** in Studio before generating to compare masks.
+| Name | Meaning | Default |
+| --- | --- | --- |
+| data | Exact string the scanner should read | Required |
+| text | Visible lettering, one string or a list of lines | Required |
+| colors | One #RRGGBB value or one per line | #000000 |
+| background | White area behind lettering, either box, boxes or outline | box |
+| encoding | Single UTF-8 byte segment or encoder-specific auto segmentation | byte |
+| profile | Resilient compares masks under simulated degradation. Fast takes the first clean decode. | resilient |
 
-- Python example — `generate("https://example.com", "#0054a4", "MENU", profile="fast")`
-- JavaScript example — `await generate("https://example.com", [{text:"MENU",color:"#0054a4"}], "box", undefined, "auto", "resilient")`
+Studio explicitly selects fast for previews. Enable **Resilient mode** to compare masks. The engines use different decoders and image filters, so a winning mask or version can differ. Auto encoding can reduce size for numeric inputs. See the [encoding policy](specification/algorithm.md#encoding-policy) and [attendance validation](experiments/phase1.md).
 
-The engines use different decoders and image filters. The same settings can produce different masks. Test physical output before distributing it.
+Python `qr.render(scale=16, border=4)` and JavaScript `drawResult(canvas, qr, 16, 4)` use pixels per module and white border width in modules. The minimum border is four.
+
+## Migrating preview code
+
+Replace Python `url`, `font_color`, `text_background` and `box_size` with `data`, `colors`, `background` and `scale`. Move text to the second argument. Read normalized lines and RGB triples from `qr.text` and `qr.colors`. In JavaScript split each old line object into matching text and color arrays. For previous encoder behavior select `auto` explicitly and for the previous JavaScript search select `fast`. Earlier positional signatures are unsupported.

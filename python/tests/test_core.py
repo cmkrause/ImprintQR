@@ -8,24 +8,24 @@ class TestGeneration(unittest.TestCase):
     def test_vectors(self):
         path = Path(__file__).resolve().parents[2] / "test-vectors/cases.json"
         for case in json.loads(path.read_text()):
-            with self.subTest(mode=case["mode"]):
-                result = generate(case["url"], case["colors"], case["text"], case["mode"])
+            with self.subTest(mode=case["background"]):
+                result = generate(**case)
                 self.assertEqual(result.module_count, 17 + 4 * result.version)
-                self.assertEqual(zxingcpp.read_barcode(result.render(8)).text, case["url"])
-                print(case["mode"], result.version, result.error_correction, result.mask)
+                self.assertEqual(zxingcpp.read_barcode(result.render(8)).text, case["data"])
+                print(case["background"], result.version, result.error_correction, result.mask)
 
     def test_invalid(self):
         for url, text in [(" ", "A"), ("data", ""), ("data", "X"*100)]:
             with self.assertRaises(ValueError):
-                generate(url, "black", text)
+                generate(url, text)
 
     def test_byte(self):
         url = "https://example.com/café/東京"
-        qr = generate(url, "#0054a4", "CAFE", "boxes", encoding="byte")
+        qr = generate(url, "CAFE", colors="#0054a4", background="boxes")
         self.assertEqual(qr.version, 4)
         self.assertEqual(zxingcpp.read_barcode(qr.image).text, url)
         with self.assertRaises(ValueError):
-            generate(url, "black", "A", encoding="invalid")
+            generate(url, "A", encoding="invalid")
 
     def test_profiles(self):
         from imprintqr import core
@@ -40,7 +40,7 @@ class TestGeneration(unittest.TestCase):
                 return -score, core._mask_penalty(matrix), mask
             return min(candidates, key=key)[:2]
 
-        args = ("https://example.org/field/27", "#193555", "LAB")
+        args = ("https://example.org/field/27", "LAB")
         with patch.object(core, "_rank", side_effect=AssertionError):
             fast = generate(*args, profile="fast")
         ranked = generate(*args, profile="resilient")
@@ -51,3 +51,13 @@ class TestGeneration(unittest.TestCase):
                          (ranked.version, ranked.error_correction))
         with self.assertRaises(ValueError):
             generate(*args, profile="invalid")
+
+    def test_options(self):
+        qr = generate("1234567890", "A", encoding="auto")
+        self.assertEqual((qr.data, qr.text, qr.colors, qr.background),
+                         ("1234567890", ("A",), ((0, 0, 0),), "box"))
+        self.assertEqual(qr.image.width, (qr.module_count + 8) * 16)
+        with self.assertRaises(ValueError):
+            qr.render(scale=1.5)
+        with self.assertRaises(ValueError):
+            generate("data", "A", colors=[])

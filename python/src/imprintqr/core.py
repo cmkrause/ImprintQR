@@ -35,17 +35,15 @@ class QRResult:
     """A validated QR result plus useful generation metadata."""
 
     image: Image.Image
-    url: str
-    text: str
-    font_color: tuple[int, int, int]
-    lines: tuple[str, ...]
-    line_colors: tuple[tuple[int, int, int], ...]
-    text_background: str
+    data: str
+    text: tuple[str, ...]
+    colors: tuple[tuple[int, int, int], ...]
+    background: str
     version: int
     error_correction: str
     mask: int
     module_count: int
-    box_size: int
+    scale: int
     border: int
 
     def save(self, path: str | Path, **kwargs) -> None:
@@ -58,28 +56,28 @@ class QRResult:
 
         return display(self.image)
 
-    def render(self, box_size: int = 16, border: int = 4) -> Image.Image:
+    def render(self, scale: int = 16, border: int = 4) -> Image.Image:
         """Return a crisp nearest-neighbor rendering at another module size."""
-        if box_size < 1 or border < 4:
-            raise ValueError("box_size must be >= 1 and border must be >= 4")
+        if type(scale) is not int or type(border) is not int or scale < 1 or border < 4:
+            raise ValueError("scale must be >= 1 and border must be >= 4")
         inner = self.image.crop(
             (
-                self.border * self.box_size,
-                self.border * self.box_size,
-                self.image.width - self.border * self.box_size,
-                self.image.height - self.border * self.box_size,
+                self.border * self.scale,
+                self.border * self.scale,
+                self.image.width - self.border * self.scale,
+                self.image.height - self.border * self.scale,
             )
         ).resize((self.module_count, self.module_count), Image.Resampling.NEAREST)
         canvas = Image.new(
             "RGB",
-            ((self.module_count + 2 * border) * box_size,) * 2,
+            ((self.module_count + 2 * border) * scale,) * 2,
             "white",
         )
         canvas.paste(
             inner.resize(
-                (self.module_count * box_size,) * 2, Image.Resampling.NEAREST
+                (self.module_count * scale,) * 2, Image.Resampling.NEAREST
             ),
-            (border * box_size, border * box_size),
+            (border * scale, border * scale),
         )
         return canvas
 
@@ -219,25 +217,25 @@ def _parse_color(value) -> tuple[int, int, int]:
     return color
 
 
-def _normalize_colors(font_color, line_count: int) -> tuple[tuple[int, int, int], ...]:
-    if isinstance(font_color, str) or (
-        isinstance(font_color, tuple)
-        and len(font_color) == 3
-        and all(isinstance(component, int) for component in font_color)
+def _normalize_colors(colors, line_count: int) -> tuple[tuple[int, int, int], ...]:
+    if isinstance(colors, str) or (
+        isinstance(colors, tuple)
+        and len(colors) == 3
+        and all(isinstance(component, int) for component in colors)
     ):
-        color = _parse_color(font_color)
+        color = _parse_color(colors)
         return (color,) * line_count
-    if not isinstance(font_color, list):
-        raise ValueError("font_color must be one color or one color per text line")
-    if len(font_color) != line_count:
+    if not isinstance(colors, list):
+        raise ValueError("colors must be one color or one color per text line")
+    if len(colors) != line_count:
         raise ValueError("when supplying multiple colors, provide exactly one per text line")
-    return tuple(_parse_color(color) for color in font_color)
+    return tuple(_parse_color(color) for color in colors)
 
 
 def _make_text_overlay(
     line_pixels: Sequence[Image.Image],
     colors: Sequence[tuple[int, int, int]],
-    text_background: str,
+    background: str,
 ) -> _TextOverlay:
     text_width = max(line.width for line in line_pixels)
     text_height = sum(line.height for line in line_pixels) + len(line_pixels) - 1
@@ -261,9 +259,9 @@ def _make_text_overlay(
                     destination[line_x + x, line_y + y] = color
         line_y += pixels_image.height + 1
 
-    if text_background == "box":
+    if background == "box":
         white_area = Image.new("L", overlay_size, 255)
-    elif text_background == "boxes":
+    elif background == "boxes":
         white_area = Image.new("L", overlay_size, 0)
         for line_x, line_y, line_width, line_height, _ in line_bounds:
             line_box = Image.new("L", (line_width + 2, line_height + 2), 255)
@@ -307,17 +305,17 @@ def _candidate_matrix(raw, overlay: _TextOverlay):
     return matrix
 
 
-def _render(matrix: Sequence[Sequence[tuple[int, int, int]]], box_size=16, border=4):
+def _render(matrix: Sequence[Sequence[tuple[int, int, int]]], scale=16, border=4):
     size = len(matrix)
     modules = Image.new("RGB", (size, size), "white")
     pixels = modules.load()
     for y, row in enumerate(matrix):
         for x, value in enumerate(row):
             pixels[x, y] = value
-    canvas = Image.new("RGB", ((size + 2 * border) * box_size,) * 2, "white")
+    canvas = Image.new("RGB", ((size + 2 * border) * scale,) * 2, "white")
     canvas.paste(
-        modules.resize((size * box_size,) * 2, Image.Resampling.NEAREST),
-        (border * box_size, border * box_size),
+        modules.resize((size * scale,) * 2, Image.Resampling.NEAREST),
+        (border * scale, border * scale),
     )
     return canvas
 
@@ -350,7 +348,7 @@ def _degraded_sample(
     return sample
 
 
-def _rank(candidates, url):
+def _rank(candidates, data):
     """Visit better tie-breaks first so equal upper bounds can be pruned."""
     ordered = sorted(candidates, key=lambda item: (_mask_penalty(item[2]), item[0]))
     best = -1
@@ -360,7 +358,7 @@ def _rank(candidates, url):
             if score + weight * (weight + 1) // 2 <= best:
                 break
             sample = _degraded_sample(image, len(matrix), *_RESILIENCE_PROFILES[weight - 1])
-            if _decodes_exactly(sample, url):
+            if _decodes_exactly(sample, data):
                 score += weight
         if score > best:
             best, winner = score, (mask, image)
@@ -427,33 +425,35 @@ def _mask_penalty(matrix: Sequence[Sequence[tuple[int, int, int]]]) -> int:
     return penalty
 
 
-def _encode(url, version, error, mask, encoding):
+def _encode(data, version, error, mask, encoding):
     if encoding == "auto":
-        return segno.make_qr(url, version=version, error=error, mask=mask,
+        return segno.make_qr(data, version=version, error=error, mask=mask,
                              boost_error=False).matrix
     qr = qrcode.QRCode(version=version, border=0, mask_pattern=mask,
                        error_correction=getattr(qrcode.constants, "ERROR_CORRECT_" + error))
-    qr.add_data(QRData(url.encode("utf-8"), mode=MODE_8BIT_BYTE))
+    qr.add_data(QRData(data.encode("utf-8"), mode=MODE_8BIT_BYTE))
     qr.make(fit=False)
     return qr.get_matrix()
 
 
 def generate(
-    url: str,
-    font_color: str | tuple[int, int, int] | list[str | Sequence[int]],
+    data: str,
     text: str | list[str],
-    text_background: str = "box",
-    *, encoding: str = "auto", profile: str = "resilient",
+    *,
+    colors: str | tuple[int, int, int] | list[str | Sequence[int]] = "#000000",
+    background: str = "box",
+    encoding: str = "byte",
+    profile: str = "resilient",
 ) -> QRResult:
     """Create the smallest, highest-viable-EC lettered QR that truly decodes.
 
     ``text`` is either one string or a nonempty list of line strings. There is
-    no artificial line-count limit. ``font_color`` may be one color for every
-    line or a list containing exactly one color per line. ``text_background``
+    no artificial line-count limit. ``colors`` may be one color for every
+    line or a list containing exactly one color per line. ``background``
     is ``"box"`` (default), ``"boxes"`` for one rectangle per line, or
     ``"outline"`` for a filled exterior silhouette with a one-module border.
 
-    Set encoding="byte" for one UTF-8 segment shared with JavaScript.
+    The default is encoding="byte" for one UTF-8 segment shared with JavaScript.
     Fast returns the first clean match. Resilient uses the following ranking.
     Search order is QR version 1..40. Within each version it is H, Q, M, L.
     At the first error-correction level with a successful candidate, all eight
@@ -464,15 +464,15 @@ def generate(
         raise ValueError("profile must be fast or resilient")
     if encoding not in ("auto", "byte"):
         raise ValueError("encoding must be auto or byte")
-    if not isinstance(url, str) or not url.strip():
-        raise ValueError("url must be a non-empty string")
-    if text_background not in {"box", "boxes", "outline"}:
-        raise ValueError("text_background must be 'box', 'boxes', or 'outline'")
+    if not isinstance(data, str) or not data.strip():
+        raise ValueError("data must be a non-empty string")
+    if background not in {"box", "boxes", "outline"}:
+        raise ValueError("background must be 'box', 'boxes', or 'outline'")
     lines = _normalize_lines(text)
-    colors = _normalize_colors(font_color, len(lines))
+    colors = _normalize_colors(colors, len(lines))
 
     line_pixels = tuple(_text_bitmap(line) for line in lines)
-    overlay = _make_text_overlay(line_pixels, colors, text_background)
+    overlay = _make_text_overlay(line_pixels, colors, background)
     if overlay.foreground.width > 177 or overlay.foreground.height > 177:
         raise ValueError(
             "the text block is physically larger than QR Version 40's "
@@ -484,39 +484,37 @@ def generate(
             successful = []
             for mask in range(8):
                 try:
-                    raw = _encode(url, version, error, mask, encoding)
+                    raw = _encode(data, version, error, mask, encoding)
                 except (segno.DataOverflowError, DataOverflowError):
                     break
                 matrix = _candidate_matrix(raw, overlay)
                 if matrix is None:
                     continue
                 image = _render(matrix)
-                if _decodes_exactly(image, url):
+                if _decodes_exactly(image, data):
                     successful.append((mask, image, matrix))
                     if profile == "fast":
                         break
             if successful:
                 mask, image, _ = successful[0]
                 if len(successful) > 1:
-                    mask, image = _rank(successful, url)
+                    mask, image = _rank(successful, data)
                 return QRResult(
                     image=image,
-                    url=url,
-                    text="\n".join(lines),
-                    font_color=colors[0],
-                    lines=lines,
-                    line_colors=colors,
-                    text_background=text_background,
+                    data=data,
+                    text=lines,
+                    colors=colors,
+                    background=background,
                     version=version,
                     error_correction=error,
                     mask=mask,
                     module_count=len(matrix),
-                    box_size=16,
+                    scale=16,
                     border=4,
                 )
     raise RuntimeError(
         "No QR version through 40 decoded successfully. Try fewer or shorter lines, "
-        "a darker font color, or text_background='outline'."
+        "a darker font color, or background='outline'."
     )
 
 

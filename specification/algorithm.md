@@ -1,4 +1,4 @@
-# ImprintQR algorithm • selection specification 0.2
+# ImprintQR algorithm • selection specification 0.3
 
 ## Inputs and layout
 
@@ -24,7 +24,7 @@ Paint only the original ink pixels in the specified colors. Preserve modules out
 
 ## Validation profiles
 
-Both engines support both profiles. JavaScript defaults to fast and Python to resilient. Studio starts in fast mode. The clean check uses jsQR without inversion at four pixels per module in JavaScript and ZXing-C++ at 16 in Python.
+Both engines support both profiles. Both libraries default to resilient. Studio starts in fast mode. The clean check uses jsQR without inversion at four pixels per module in JavaScript and ZXing-C++ at 16 in Python.
 
 **Fast.** Return the first passing mask in ascending order.
 
@@ -58,10 +58,8 @@ At most 1,280 clean candidates and 48 extra degraded samples are tested per sear
 
 ## Encoding policy
 
-The default auto policy preserves each library's original encoder. Use Python
-`generate(url, color, text, encoding="byte")` or JavaScript
-`generate(url, lines, mode, undefined, "byte")` to request a single UTF-8 byte
-segment without an ECI header. The fourth JS argument remains the progress callback.
-This policy aligns the underlying grid at fixed version, correction level and mask.
-Selection profiles may still choose different masks. Readers may interpret non-ASCII
-bytes differently. Retain auto when numeric compression or legacy reproduction matters.
+Both libraries default to a single UTF-8 byte segment without an ECI header. This aligns the source grid at fixed version, correction level and mask. Readers may interpret non-ASCII bytes differently. Choose `encoding` of `auto` for encoder-specific segmentation (Segno in Python and qrcode in JavaScript), which can improve numeric capacity.
+
+## Public defaults
+
+Use `data` for the encoded string and `text` for the visible lines. Broadcast a single color across all lines. The defaults are black (#000000), a single white box, 16 pixels per module and a four-module border. See the [API examples](../README.md#shared-options).

@@ -1,5 +1,5 @@
 [
- {"url":"https://example.com","mode":"box","text":["TEST"],"colors":["#0054a4"]},
- {"url":"https://example.com/2","mode":"boxes","text":["HELLO","WORLD"],"colors":["#0054a4","#f58220"]},
- {"url":"https://example.com","mode":"outline","text":["IMPRINT","QR"],"colors":["#0054a4","#f58220"]}
+ {"data":"https://example.com","background":"box","text":["TEST"],"colors":["#0054a4"]},
+ {"data":"https://example.com/2","background":"boxes","text":["HELLO","WORLD"],"colors":["#0054a4","#f58220"]},
+ {"data":"https://example.com","background":"outline","text":["IMPRINT","QR"],"colors":["#0054a4","#f58220"]}
 ]

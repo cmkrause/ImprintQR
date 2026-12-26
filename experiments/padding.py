@@ -13,7 +13,7 @@ const rows = [];
 for (const [i, versions] of [[3,4],[6],[5,6]].entries())
   for (const version of versions)
     for (let mask=0; mask<8; mask++) {
-      const url = cases[i].url;
+      const url = cases[i].data;
       const q = qr.create(url,{version,errorCorrectionLevel:'H',maskPattern:mask});
       rows.push([url,version,mask,Array.from(q.modules.data)]);
     }
