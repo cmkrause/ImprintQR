@@ -42,3 +42,13 @@ Maximize score (0–21), then minimize the post-overlay pattern penalty, then ma
 ## Limits
 
 At most 1,280 clean candidates and 48 extra degraded samples are tested per search. No protected-region exclusion is applied inside the centered block. Passing a software decoder does not guarantee readability after printing, compression, glare or camera motion. A successful decode also says nothing about legibility of low-contrast lettering.
+
+## Encoding policy
+
+The default auto policy preserves each library's original encoder. Use Python
+`generate(url, color, text, encoding="byte")` or JavaScript
+`generate(url, lines, mode, undefined, "byte")` to request a single UTF-8 byte
+segment without an ECI header. The fourth JS argument remains the progress callback.
+This policy aligns the underlying grid at fixed version, correction level and mask.
+Selection profiles may still choose different masks. Readers may interpret non-ASCII
+bytes differently. Retain auto when numeric compression or legacy reproduction matters.

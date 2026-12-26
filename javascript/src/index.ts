@@ -162,7 +162,7 @@ function decoderImage(modulePixels: Uint8ClampedArray, moduleCount: number, scal
 
 const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-export async function generate(url: string, lines: TextLine[], mode: BackgroundMode, onProgress?: (progress: GenerationProgress) => void): Promise<QRResult> {
+export async function generate(url: string, lines: TextLine[], mode: BackgroundMode, onProgress?: (progress: GenerationProgress) => void, encoding: "auto" | "byte" = "auto"): Promise<QRResult> {
   if (!["box","boxes","outline"].includes(mode)) throw new Error("Invalid background mode");
   if (!url.trim()) throw new Error("Enter a URL to encode.");
   if (!lines.length || lines.some((line) => !line.text.trim())) throw new Error("Every text line must contain a visible character.");
@@ -171,6 +171,9 @@ export async function generate(url: string, lines: TextLine[], mode: BackgroundM
     import("qrcode"),
     import("jsqr"),
   ]);
+  if (encoding !== "auto" && encoding !== "byte") throw new Error("Invalid encoding");
+  const payload: string | QRCodeTypes.QRCodeSegment[] = encoding === "byte"
+    ? [{ mode: "byte", data: new TextEncoder().encode(url) }] : url;
   const overlay = makeOverlay(lines.map((line) => textBitmap(line.text, font)), lines, mode);
   if (overlay.width > 177 || overlay.height > 177) throw new Error("The text is larger than a Version 40 QR code can contain.");
   let attempts = 0;
@@ -178,7 +181,7 @@ export async function generate(url: string, lines: TextLine[], mode: BackgroundM
   for (let version = minimumVersion; version <= 40; version++) for (const errorCorrection of ERROR_LEVELS) {
     for (let mask = 0; mask < 8; mask++) {
       let qr: QRCodeTypes.QRCode;
-      try { qr = QRCode.create(url, { version, errorCorrectionLevel: errorCorrection, maskPattern: mask as QRCodeTypes.QRCodeMaskPattern }); }
+      try { qr = QRCode.create(payload, { version, errorCorrectionLevel: errorCorrection, maskPattern: mask as QRCodeTypes.QRCodeMaskPattern }); }
       catch (error) {
         if (error instanceof Error && /(code length overflow|cannot contain this amount of data|minimum version required)/i.test(error.message)) break;
         throw error;

@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import Sequence
 
 
+import qrcode
+from qrcode.util import QRData, MODE_8BIT_BYTE
+from qrcode.exceptions import DataOverflowError
 import segno
 import zxingcpp
 from PIL import Image, ImageColor, ImageFilter
@@ -283,9 +286,9 @@ def _make_text_overlay(
     return _TextOverlay(foreground, white_area, color_pixels)
 
 
-def _candidate_matrix(qr, overlay: _TextOverlay):
+def _candidate_matrix(raw, overlay: _TextOverlay):
     matrix = [[(0, 0, 0) if value else (255, 255, 255) for value in row]
-              for row in qr.matrix]
+              for row in getattr(raw, "matrix", raw)]
     size = len(matrix)
     overlay_width, overlay_height = overlay.foreground.size
     if overlay_width > size or overlay_height > size:
@@ -417,11 +420,23 @@ def _mask_penalty(matrix: Sequence[Sequence[tuple[int, int, int]]]) -> int:
     return penalty
 
 
+def _encode(url, version, error, mask, encoding):
+    if encoding == "auto":
+        return segno.make_qr(url, version=version, error=error, mask=mask,
+                             boost_error=False).matrix
+    qr = qrcode.QRCode(version=version, border=0, mask_pattern=mask,
+                       error_correction=getattr(qrcode.constants, "ERROR_CORRECT_" + error))
+    qr.add_data(QRData(url.encode("utf-8"), mode=MODE_8BIT_BYTE))
+    qr.make(fit=False)
+    return qr.get_matrix()
+
+
 def generate(
     url: str,
     font_color: str | tuple[int, int, int] | list[str | Sequence[int]],
     text: str | list[str],
     text_background: str = "box",
+    *, encoding: str = "auto",
 ) -> QRResult:
     """Create the smallest, highest-viable-EC lettered QR that truly decodes.
 
@@ -431,11 +446,14 @@ def generate(
     is ``"box"`` (default), ``"boxes"`` for one rectangle per line, or
     ``"outline"`` for a filled exterior silhouette with a one-module border.
 
+    Set encoding="byte" for one UTF-8 segment shared with JavaScript.
     Search order is QR version 1..40. Within each version it is H, Q, M, L.
     At the first error-correction level with a successful candidate, all eight
     masks are evaluated. The mask with the highest degraded-image decode score
     is returned; the standard QR mask penalty and then mask number break ties.
     """
+    if encoding not in ("auto", "byte"):
+        raise ValueError("encoding must be auto or byte")
     if not isinstance(url, str) or not url.strip():
         raise ValueError("url must be a non-empty string")
     if text_background not in {"box", "boxes", "outline"}:
@@ -456,16 +474,10 @@ def generate(
             successful = []
             for mask in range(8):
                 try:
-                    qr = segno.make_qr(
-                        url,
-                        version=version,
-                        error=error,
-                        mask=mask,
-                        boost_error=False,
-                    )
-                except segno.DataOverflowError:
+                    raw = _encode(url, version, error, mask, encoding)
+                except (segno.DataOverflowError, DataOverflowError):
                     break
-                matrix = _candidate_matrix(qr, overlay)
+                matrix = _candidate_matrix(raw, overlay)
                 if matrix is None:
                     continue
                 image = _render(matrix)

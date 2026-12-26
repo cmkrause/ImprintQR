@@ -1,0 +1,7 @@
+case,label,mode,pythonVersion,pythonMask,jsVersion,jsMask,pythonReadByJS,jsReadByPython
+0,LAB|05,outline,8,2,8,0,True,True
+1,ACCESS|K7M4,boxes,11,3,11,0,True,True
+2,GEOG 001|LAB|A1,box,15,7,15,0,True,True
+3,ACCESS CODE|HELLO,outline,18,3,18,3,True,True
+4,CAFE,boxes,4,5,4,1,True,True
+5,MAP|2026,box,12,6,12,0,True,True

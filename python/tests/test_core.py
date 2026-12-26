@@ -18,3 +18,11 @@ class TestGeneration(unittest.TestCase):
         for url, text in [(" ", "A"), ("data", ""), ("data", "X"*100)]:
             with self.assertRaises(ValueError):
                 generate(url, "black", text)
+
+    def test_byte(self):
+        url = "https://example.com/café/東京"
+        qr = generate(url, "#0054a4", "CAFE", "boxes", encoding="byte")
+        self.assertEqual(qr.version, 4)
+        self.assertEqual(zxingcpp.read_barcode(qr.image).text, url)
+        with self.assertRaises(ValueError):
+            generate(url, "black", "A", encoding="invalid")

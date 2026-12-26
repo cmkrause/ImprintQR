@@ -17,3 +17,7 @@ for (const {url,mode,text,colors} of cases) {
   console.log(mode,version,errorCorrection,mask);
 }
 await assert.rejects(generate("", [], "box"));
+const byte = await generate("https://example.com/café/東京",
+  [{text:"CAFE", color:"#0054a4"}], "boxes", undefined, "byte");
+assert.equal(byte.version,4);
+await assert.rejects(generate("test", [{text:"A",color:"#000000"}], "box", undefined, "invalid"));
