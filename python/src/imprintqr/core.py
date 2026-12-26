@@ -350,16 +350,23 @@ def _degraded_sample(
     return sample
 
 
-def _resilience_score(image: Image.Image, expected: str, module_count: int) -> int:
-    """Return a weighted score for exact decoding after mild degradation."""
-    score = 0
-    for severity, profile in enumerate(_RESILIENCE_PROFILES, start=1):
-        sample = _degraded_sample(image, module_count, *profile)
-        if _decodes_exactly(sample, expected):
-            # Harder profiles receive more weight while easier passes still
-            # distinguish candidates that fail before reaching them.
-            score += severity
-    return score
+def _rank(candidates, url):
+    """Visit better tie-breaks first so equal upper bounds can be pruned."""
+    ordered = sorted(candidates, key=lambda item: (_mask_penalty(item[2]), item[0]))
+    best = -1
+    for mask, image, matrix in ordered:
+        score = 0
+        for weight in range(len(_RESILIENCE_PROFILES), 0, -1):
+            if score + weight * (weight + 1) // 2 <= best:
+                break
+            sample = _degraded_sample(image, len(matrix), *_RESILIENCE_PROFILES[weight - 1])
+            if _decodes_exactly(sample, url):
+                score += weight
+        if score > best:
+            best, winner = score, (mask, image)
+        if best == 21:
+            break
+    return winner
 
 
 def _is_dark(value: tuple[int, int, int]) -> bool:
@@ -436,7 +443,7 @@ def generate(
     font_color: str | tuple[int, int, int] | list[str | Sequence[int]],
     text: str | list[str],
     text_background: str = "box",
-    *, encoding: str = "auto",
+    *, encoding: str = "auto", profile: str = "resilient",
 ) -> QRResult:
     """Create the smallest, highest-viable-EC lettered QR that truly decodes.
 
@@ -447,11 +454,14 @@ def generate(
     ``"outline"`` for a filled exterior silhouette with a one-module border.
 
     Set encoding="byte" for one UTF-8 segment shared with JavaScript.
+    Fast returns the first clean match. Resilient uses the following ranking.
     Search order is QR version 1..40. Within each version it is H, Q, M, L.
     At the first error-correction level with a successful candidate, all eight
     masks are evaluated. The mask with the highest degraded-image decode score
     is returned; the standard QR mask penalty and then mask number break ties.
     """
+    if profile not in ("fast", "resilient"):
+        raise ValueError("profile must be fast or resilient")
     if encoding not in ("auto", "byte"):
         raise ValueError("encoding must be auto or byte")
     if not isinstance(url, str) or not url.strip():
@@ -482,23 +492,13 @@ def generate(
                     continue
                 image = _render(matrix)
                 if _decodes_exactly(image, url):
-                    successful.append(
-                        (
-                            _resilience_score(image, url, len(matrix)),
-                            _mask_penalty(matrix),
-                            mask,
-                            image,
-                        )
-                    )
+                    successful.append((mask, image, matrix))
+                    if profile == "fast":
+                        break
             if successful:
-                _, _, mask, image = min(
-                    successful,
-                    key=lambda candidate: (
-                        -candidate[0],  # highest degraded-image score
-                        candidate[1],   # lowest QR mask penalty
-                        candidate[2],   # deterministic final tie-break
-                    ),
-                )
+                mask, image, _ = successful[0]
+                if len(successful) > 1:
+                    mask, image = _rank(successful, url)
                 return QRResult(
                     image=image,
                     url=url,

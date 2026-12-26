@@ -1,9 +1,9 @@
 # ImprintQR next steps
 
-[Phase 1 software checks](experiments/phase1.md) are complete. The remaining field check is the printed phone test.
+[Phase 1 software validation](experiments/phase1.md) and [Phase 2 ranking](specification/algorithm.md) are complete. Physical testing is deferred until a printer is available.
 
-1. **Expand validation.** Add realistic synthetic form links, longer and three-line labels, low-contrast ink, non-ASCII payloads, and cases near capacity. Collect physical phone and print results at fixed sizes and record both lettering legibility and scan success.
-2. **Evaluate encoder migration.** Compare explicit byte mode against automatic segmentation and Segno on symbol size, latency and exact recovery. Preserve a path for reproducing old images. Add approved raw matrix fixtures to CI.
-3. **Improve ranking.** Reuse the first clean pass, skip scoring if only one mask passes, and test the Python penalty tie-break. Compare each change on held-out cases before selecting defaults.
-4. **Stabilize the API.** Define consistent options, metadata, failure behavior and profile names across Python and JavaScript. Verify wheel, npm tarball and standalone browser installation in clean environments.
-5. **Prepare release.** Choose a project license and review bundled notices. Update the specification, examples and version history. Validate the Studio on mobile and deploy Pages when ready. Publish tagged releases to PyPI and npm after registry setup.
+1. **Phase 3 — Package and API validation.** Test installed wheels, npm tarballs and standalone browser use in clean environments. Review options, errors, metadata, capacity boundaries and Unicode. Add fixed byte-grid fixtures and a broader independent decoder sweep for the new sampler.
+2. **Phase 4 — Studio and documentation.** Verify mobile interaction, add worked examples and reference pages, then deploy Pages when approved.
+3. **Phase 5 — Release.** Choose the project license, review notices, set up trusted publishing, tag releases and add citation metadata.
+
+Before making scan-quality claims, print the Phase 1 sheet and compare both profiles on additional paired designs. Record device, print size, lighting, readability and exact scan results.

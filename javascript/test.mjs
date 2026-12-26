@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import jsQR from "jsqr";
 const cases = JSON.parse(readFileSync("test-vectors/cases.json"));
-for (const {url,mode,text,colors} of cases) {
+for (const profile of ["fast","resilient"]) for (const {url,mode,text,colors} of cases) {
   const lines = text.map((text,i)=>({text,color:colors[i]}));
-  const {pixels,moduleCount:n,version,errorCorrection,mask} = await generate(url,lines,mode);
+  const {pixels,moduleCount:n,version,errorCorrection,mask} = await generate(url,lines,mode,undefined,"auto",profile);
   assert.equal(n,17+4*version);
   const side = (n+8)*8;
   const rgba = new Uint8ClampedArray(side*side*4).fill(255);
@@ -21,3 +21,4 @@ const byte = await generate("https://example.com/café/東京",
   [{text:"CAFE", color:"#0054a4"}], "boxes", undefined, "byte");
 assert.equal(byte.version,4);
 await assert.rejects(generate("test", [{text:"A",color:"#000000"}], "box", undefined, "invalid"));
+await assert.rejects(generate("test", [{text:"A",color:"#000000"}], "box", undefined, "auto", "invalid"));

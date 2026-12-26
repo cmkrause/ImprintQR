@@ -16,6 +16,7 @@ export default function Home() {
     { id: "sample-1", text: "IMPRINT", color: "#0054a4" },
     { id: "sample-2", text: "QR", color: "#f58220" },
   ]);
+  const [resilient, setResilient] = useState(false);
   const [mode, setMode] = useState<BackgroundMode>("outline");
   const [result, setResult] = useState<QRResult | null>(null);
   const [progress, setProgress] = useState<GenerationProgress | null>(null);
@@ -27,11 +28,11 @@ export default function Home() {
   const generate = useCallback(async () => {
     setBusy(true); setError(null); setProgress(null);
     try {
-      setResult(await generateQR(url, lines.map(({ text, color }) => ({ text, color })), mode, setProgress));
+      setResult(await generateQR(url, lines.map(({ text, color }) => ({ text, color })), mode, setProgress, "auto", resilient ? "resilient" : "fast"));
     } catch (caught) {
       setResult(null); setError(caught instanceof Error ? caught.message : "The QR code could not be generated.");
     } finally { setBusy(false); }
-  }, [url, lines, mode]);
+  }, [url, lines, mode, resilient]);
 
   useEffect(() => { if (result && canvasRef.current) drawResult(canvasRef.current, result); }, [result]);
   useEffect(() => { if (!autoStarted.current) { autoStarted.current = true; void generate(); } }, [generate]);
@@ -89,6 +90,11 @@ export default function Home() {
             <strong>{item.label}</strong><small>{item.description}</small>
           </label>)}</div>
         </fieldset>
+        <label style={{display:"block",marginTop:24}}>
+          <input type="checkbox" checked={resilient} disabled={busy}
+            onChange={event=>{setResilient(event.target.checked); setResult(null);}} /> Resilient mode
+          <small style={{display:"block"}}>Compare readable masks under simulated blur and rotation. Takes longer.</small>
+        </label>
         <button className="generate" type="submit" disabled={busy}><span>{busy ? "Testing candidates…" : "Generate validated QR"}</span><span>{busy ? "···" : "→"}</span></button>
       </form>
 

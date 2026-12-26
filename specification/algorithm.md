@@ -1,4 +1,4 @@
-# ImprintQR algorithm • draft 0.1
+# ImprintQR algorithm • selection specification 0.2
 
 ## Inputs and layout
 
@@ -24,9 +24,13 @@ Paint only the original ink pixels in the specified colors. Preserve modules out
 
 ## Validation profiles
 
-**Fast (JavaScript).** Encode with qrcode. Test at four pixels per module with jsQR, without inversion. Choose the first passing mask. Canvas export defaults to 12 pixels per module.
+Both engines support both profiles. JavaScript defaults to fast and Python to resilient. Studio starts in fast mode. The clean check uses jsQR without inversion at four pixels per module in JavaScript and ZXing-C++ at 16 in Python.
 
-**Resilience (Python).** Encode with Segno. Require a clean ZXing-C++ decode at 16 pixels per module. For every passing mask independently resample the clean image with Lanczos, rotate with bilinear interpolation on white without expanding, then apply Gaussian blur. Sum weights for exact decodes.
+**Fast.** Return the first passing mask in ascending order.
+
+**Resilient.** Collect all clean passes at the first viable version and correction level. Return a sole survivor immediately. Otherwise, the score is the sum of the following weights for exact payload recovery. Generate each sample independently with a four-module white margin.
+
+Python resizes the 16-pixel raster with Lanczos, rotates with bilinear interpolation on white, then applies Pillow Gaussian blur. JavaScript rasterizes directly at the target size, rotates bilinearly about the center on white, then applies separable normalized Gaussian weights exp(-d²/(2 sigma²)) with radius ceil(3 sigma) and white boundaries. Its intermediate channels are clamped to bytes. These rendering and decoder differences can change the winning mask.
 
 | Pixels/module | Rotation (degrees) | Blur radius (pixels) | Weight |
 |---:|---:|---:|---:|
@@ -37,7 +41,16 @@ Paint only the original ink pixels in the specified colors. Preserve modules out
 |2|0.70|0.50|5|
 |2|-0.80|0.70|6|
 
-Maximize score (0–21), then minimize the post-overlay pattern penalty, then mask index. The penalty uses dark runs, light runs, uniform squares, finder-like patterns and dark fraction as implemented in [core.py](../python/src/imprintqr/core.py).
+Maximize score (0–21), then minimize post-overlay penalty, then mask number. Exclude the quiet zone. A module is dark if 299R + 587G + 114B < 128000. Add the following penalties.
+
+- Each row or column run of length k ≥ 5 contributes k − 2.
+- Each uniform 2×2 contributes 3.
+- Each overlapping row or column match of 10111010000 or 00001011101 contributes 40 (dark = 1).
+- Add 10 times floor(abs(percent dark − 50) / 5).
+
+Evaluate in ascending (penalty, mask) order and test weights from 6 down to 1. With weight w next, the maximum reachable score is current score + w(w+1)/2. Stop that candidate if this bound is at most the incumbent score, because the incumbent wins ties. A score of 21 ends the search.
+
+Run `node experiments/ranking.mjs` after building to compare optimized and exhaustive JavaScript selection on six cases. The Python profile test also checks exhaustive selection. These checks establish search equivalence on the fixtures only.
 
 ## Limits
 

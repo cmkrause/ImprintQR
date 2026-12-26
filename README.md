@@ -48,3 +48,12 @@ Inspired by [Aaron Parecki’s Vanity-QRCODE project](https://aaronparecki.com/2
 See the [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.md).
 
 For optional shared UTF-8 byte encoding, see the [encoding policy](specification/algorithm.md#encoding-policy) and [attendance validation](experiments/phase1.md).
+
+## Choosing a profile
+
+Fast takes the first cleanly decoded mask. Resilient compares clean masks under simulated blur, rotation and reduced resolution. Both prioritize compact size and then correction level. Python defaults to resilient. JavaScript and Studio default to fast. Enable **Resilient mode** in Studio before generating to compare masks.
+
+- Python example — `generate("https://example.com", "#0054a4", "MENU", profile="fast")`
+- JavaScript example — `await generate("https://example.com", [{text:"MENU",color:"#0054a4"}], "box", undefined, "auto", "resilient")`
+
+The engines use different decoders and image filters. The same settings can produce different masks. Test physical output before distributing it.

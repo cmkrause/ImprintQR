@@ -1,3 +1,5 @@
+import { penalty, profiles, sample } from "./ranking";
+export type Profile = "fast" | "resilient";
 import type QRCodeTypes from "qrcode";
 
 export type BackgroundMode = "box" | "boxes" | "outline";
@@ -162,7 +164,8 @@ function decoderImage(modulePixels: Uint8ClampedArray, moduleCount: number, scal
 
 const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-export async function generate(url: string, lines: TextLine[], mode: BackgroundMode, onProgress?: (progress: GenerationProgress) => void, encoding: "auto" | "byte" = "auto"): Promise<QRResult> {
+export async function generate(url: string, lines: TextLine[], mode: BackgroundMode, onProgress?: (progress: GenerationProgress) => void, encoding: "auto" | "byte" = "auto", profile: Profile = "fast"): Promise<QRResult> {
+  if (profile !== "fast" && profile !== "resilient") throw new Error("Invalid profile");
   if (!["box","boxes","outline"].includes(mode)) throw new Error("Invalid background mode");
   if (!url.trim()) throw new Error("Enter a URL to encode.");
   if (!lines.length || lines.some((line) => !line.text.trim())) throw new Error("Every text line must contain a visible character.");
@@ -179,6 +182,7 @@ export async function generate(url: string, lines: TextLine[], mode: BackgroundM
   let attempts = 0;
   const minimumVersion = Math.max(1, Math.ceil((Math.max(overlay.width, overlay.height) - 17) / 4));
   for (let version = minimumVersion; version <= 40; version++) for (const errorCorrection of ERROR_LEVELS) {
+    const valid: QRResult[] = [];
     for (let mask = 0; mask < 8; mask++) {
       let qr: QRCodeTypes.QRCode;
       try { qr = QRCode.create(payload, { version, errorCorrectionLevel: errorCorrection, maskPattern: mask as QRCodeTypes.QRCodeMaskPattern }); }
@@ -190,9 +194,34 @@ export async function generate(url: string, lines: TextLine[], mode: BackgroundM
       attempts++; onProgress?.({ version, errorCorrection, attempts });
       const validation = decoderImage(pixels, qr.modules.size);
       const decoded = jsQR(validation.data, validation.width, validation.height, { inversionAttempts: "dontInvert" });
-      if (decoded?.data === url) return { pixels, moduleCount: qr.modules.size, version, errorCorrection, mask, attempts };
+      if (decoded?.data === url) {
+        const result = { pixels, moduleCount: qr.modules.size, version, errorCorrection, mask, attempts };
+        if (profile === "fast") return result;
+        valid.push(result);
+      }
       if (attempts % 4 === 0) await nextFrame();
     }
+    if (!valid.length) continue;
+    if (valid.length === 1) return {...valid[0], attempts};
+    // Earlier candidates win tied scores, so an upper bound equal to best can stop.
+    const ordered = valid.map(q=>({q, cost:penalty(q.pixels,q.moduleCount)}))
+      .sort((a,b)=>a.cost-b.cost || a.q.mask-b.q.mask);
+    let best = -1, winner = ordered[0].q;
+    for (const {q} of ordered) {
+      let score = 0;
+      for (let i=profiles.length-1; i>=0; i--) {
+        if (score+(i+1)*(i+2)/2 <= best) break;
+        const [scale, sigma, angle] = profiles[i];
+        const image = decoderImage(q.pixels,q.moduleCount,scale);
+        const data = sample(image.data,image.width,sigma,angle);
+        if (jsQR(data,image.width,image.height,{inversionAttempts:"dontInvert"})?.data===url)
+          score += i+1;
+        await nextFrame();
+      }
+      if (score>best) { best=score; winner=q; }
+      if (best===21) break;
+    }
+    return {...winner, attempts};
   }
   throw new Error("No candidate through Version 40 decoded successfully. Try fewer or shorter lines, a darker color, or a tighter background mode.");
 }

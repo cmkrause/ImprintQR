@@ -26,3 +26,28 @@ class TestGeneration(unittest.TestCase):
         self.assertEqual(zxingcpp.read_barcode(qr.image).text, url)
         with self.assertRaises(ValueError):
             generate(url, "black", "A", encoding="invalid")
+
+    def test_profiles(self):
+        from imprintqr import core
+        from unittest.mock import patch
+
+        def exhaustive(candidates, url):
+            def key(candidate):
+                mask, image, matrix = candidate
+                score = sum(i for i, profile in enumerate(core._RESILIENCE_PROFILES, 1)
+                            if core._decodes_exactly(core._degraded_sample(
+                                image, len(matrix), *profile), url))
+                return -score, core._mask_penalty(matrix), mask
+            return min(candidates, key=key)[:2]
+
+        args = ("https://example.org/field/27", "#193555", "LAB")
+        with patch.object(core, "_rank", side_effect=AssertionError):
+            fast = generate(*args, profile="fast")
+        ranked = generate(*args, profile="resilient")
+        with patch.object(core, "_rank", exhaustive):
+            expected = generate(*args)
+        self.assertEqual(ranked.mask, expected.mask)
+        self.assertEqual((fast.version, fast.error_correction),
+                         (ranked.version, ranked.error_correction))
+        with self.assertRaises(ValueError):
+            generate(*args, profile="invalid")
