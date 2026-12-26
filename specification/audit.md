@@ -28,3 +28,5 @@ All three refactored Python images matched their original RGB pixels. Both engin
 ## Before a stable release
 
 Add independent cross-decoder tests for both engines, payload boundaries, Unicode, extreme aspect ratios and physical scans. Benchmark the cost of a shared resilience profile before changing Studio latency. Review dependencies, distribution notices and project licensing before publishing packages.
+
+See the [encoder comparison and browser benchmark](../experiments/README.md) for the follow-up investigation.
