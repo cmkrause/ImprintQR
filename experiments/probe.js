@@ -22,6 +22,7 @@ async function benchmark(c, profiles, rank) {
   const lines=text.map((text,i)=>({text,color:colors[i]}));
   const start=performance.now();
   const first=await engine.generate(url,lines,mode);
+  const fast=performance.now()-start; let chosen=first.pixels;
   let best=first.mask, score=-1;
   if(rank){
     const font=await engine.loadTiny5();
@@ -47,8 +48,8 @@ async function benchmark(c, profiles, rank) {
         const image=ctx.getImageData(0,0,side,side);
         if(jsQR(image.data,side,side,{inversionAttempts:'dontInvert'})?.data===url) sum+=i+1;
       });
-      if(sum>score){score=sum;best=mask;}
+      if(sum>score){score=sum;best=mask;chosen=pixels;}
     }
   }
-  return [performance.now()-start,best,score];
+  return [performance.now()-start,best,score,fast,first.version,first.errorCorrection,first.mask,Array.from(first.pixels),Array.from(chosen)];
 }

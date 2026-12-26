@@ -44,3 +44,5 @@ Studio imports the local workspace package. The build embeds the same Tiny5 bitm
 - [Python](python/src/imprintqr), [TypeScript](javascript/src) and [Studio](website) contain the implementations.
 
 Inspired by [Aaron Parecki’s Vanity-QRCODE project](https://aaronparecki.com/2015/10/05/12/fun-with-qr-codes). [Tiny5](https://github.com/Gissio/font_Tiny5) is bundled under the [SIL Open Font License](python/src/imprintqr/Tiny5-OFL.txt). Project licensing and third-party distribution review are pending.
+
+See the [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.md).
