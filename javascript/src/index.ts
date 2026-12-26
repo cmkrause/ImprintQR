@@ -250,3 +250,62 @@ export function drawResult(canvas: HTMLCanvasElement, result: QRResult, scale = 
   const context = canvas.getContext("2d"); if (!context) throw new Error("Canvas is unavailable.");
   context.putImageData(new ImageData(image.data, image.width, image.height), 0, 0);
 }
+
+// Browser Promise overloads. Keep the public declarations independent of @types/qrcode.
+interface SizeOptions { scale?: number; margin?: number }
+export type BrowserOptions = SizeOptions & (
+  | Omit<GenerateOptions, "data">
+  | {
+      text?: undefined;
+      width?: number;
+      version?: number;
+      maskPattern?: number;
+      errorCorrectionLevel?: string;
+      color?: { dark?: string; light?: string };
+      type?: string;
+      rendererOpts?: { quality?: number };
+    }
+);
+
+type BrowserArgs =
+  | [data: string, options?: BrowserOptions]
+  | [canvas: HTMLCanvasElement, data: string, options?: BrowserOptions];
+
+async function renderBrowser(format: "toCanvas" | "toDataURL", args: BrowserArgs) {
+  const supplied = typeof args[0] !== "string";
+  const canvas = supplied ? args[0] as HTMLCanvasElement : undefined;
+  const data = supplied ? args[1] : args[0];
+  const options = (supplied ? args[2] : args[1]) as BrowserOptions | undefined;
+  if (typeof data !== "string" || (supplied && !canvas?.getContext) ||
+      args.length > (supplied ? 3 : 2) || (options !== undefined && (!options || typeof options !== "object")))
+    throw new TypeError("Expected optional canvas, string data and optional options. Use promises.");
+
+  if (options?.text === undefined) {
+    for (const key of ["colors", "background", "profile", "encoding", "onProgress"])
+      if (options && key in options) throw new Error(key + " requires text");
+    const qr = (await import("qrcode")).default;
+    // The bundled browser renderer supports both overloads for either format.
+    const render = qr[format] as (...args: BrowserArgs) => Promise<HTMLCanvasElement | string>;
+    return render(...args);
+  }
+
+  const { scale = 16, margin = 4, ...generation } = options;
+  for (const key of Object.keys(generation))
+    if (!["text", "colors", "background", "encoding", "profile", "onProgress"].includes(key))
+      throw new Error("Unsupported with lettering: " + key);
+  const target = canvas ?? document.createElement("canvas");
+  drawResult(target, await generate({ ...generation, data }), scale, margin);
+  target.style.width = target.width + "px";
+  target.style.height = target.height + "px";
+  return format === "toCanvas" ? target : target.toDataURL("image/png");
+}
+
+export function toCanvas(...args: BrowserArgs): Promise<HTMLCanvasElement> {
+  return renderBrowser("toCanvas", args) as Promise<HTMLCanvasElement>;
+}
+
+export function toDataURL(...args: BrowserArgs): Promise<string> {
+  return renderBrowser("toDataURL", args) as Promise<string>;
+}
+
+export default { generate, drawResult, toCanvas, toDataURL };

@@ -37,8 +37,39 @@ The build emits a typed ES module and a standalone browser script. Copy `javascr
 
 Studio imports the local workspace package. The build embeds the same Tiny5 bitmap used by Python. Generated files stay out of Git. To deploy, select GitHub Actions as the Pages source and manually run **Deploy Studio** on main.
 
+## Compatibility helpers
+
+For common Python `qrcode.make` calls, change the import and keep the call. Add `text` to opt into lettering.
+
+```python
+import imprintqr as qrcode
+
+qrcode.make("https://example.com").save("plain.png")
+qrcode.make("https://example.com", text="MENU", colors="#0054a4",
+            box_size=8, border=4).save("menu.png")
+```
+
+With omitted text or `text=None`, Python delegates to `qrcode.make` and returns its usual image wrapper. Lettered calls return a Pillow image, which supports `save()` directly. Use `generate()` for selection metadata.
+
+For browser code using the Promise API, change the default import. Both functions also work as named exports or on the standalone `ImprintQR` global.
+
+```javascript
+import QRCode from "imprintqr";
+
+const canvas = document.querySelector("#code");
+await QRCode.toCanvas(canvas, "https://example.com");
+const png = await QRCode.toDataURL("https://example.com", {
+  text: "MENU", colors: "#0054a4", scale: 8, margin: 4
+});
+```
+
+Both functions accept an optional canvas first, a string payload, then an optional options object. They resolve to the supplied or newly created canvas and an image data URL, respectively. Plain calls use the bundled qrcode browser renderer. Lettered data URLs are PNG. This subset excludes callbacks, segment arrays, Node server rendering and the Python QRCode class.
+
+Lettered calls support `colors`, `background`, `profile` and `encoding`. JavaScript also supports `onProgress`. Use Python `box_size` and `border` or JavaScript `scale` and `margin` (integer defaults 16 and 4, minimums 1 and 4). Unsupported lettering options raise an exception or reject the Promise. These include fixed versions, correction levels, masks, exact image widths and custom module styling. Remove those constraints to allow automatic selection. Empty lettering is invalid.
+
 ## Development
 
+- To run browser compatibility checks after building, install Playwright with `python -m pip install playwright`, run `python -m playwright install chromium`, then `python javascript/browser_test.py`.
 - [Specification](specification/algorithm.md) covers layout, candidate search and validation.
 - [Audit](specification/audit.md) explains why outputs can differ.
 - [Shared cases](test-vectors/cases.json) drive both test suites. After installation and build, run `npm test` and `python -m unittest discover -s python/tests`.
