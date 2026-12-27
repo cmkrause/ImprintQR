@@ -12,7 +12,9 @@ Phase 3C.1b added original destination checks, explicit settings-only recovery, 
 
 - [3E.4a](experiments/resilience/structure.md) measured structural damage. Fewest damaged codewords led the standalone rules.
 - [3E.4b](experiments/resilience/rules.md) compared six rules. Carry B forward with A and plain codeword count as controls. Preserve the complete imprint and its legibility. Drop pattern repairs that alter lettering or background. Review side-by-side outlines and other visual regressions before adoption.
-- **3E.4c** Repeat development stresses with fresh seeds, inspect losses and profile finalists in both libraries, verify mapping parity across versions and correction levels and freeze a deterministic rule.
+- [3E.4c.1](experiments/resilience/repeats.md) found clean scale-dependent failures. Prioritize exact clean reads over ranking.
+- **3E.4c.2** Prototype multi-scale and actual-export validation, structural guard and bounded retries in both languages. Preserve the imprint and report failure explicitly if constraints cannot be met.
+- **3E.4c.3** Benchmark, verify parity and freeze the validation and ranking rules.
 - **3E.4d** Consider alternate levels only if needed and only where lettering retains its physical size and readability.
 - **3E.5** Freeze one candidate and the evaluation before using the 72 reserved designs once. Target at least 10% relative failure reduction versus fast per cross-decoder direction, no clean regressions and report uncertainty. Add a fresh decoder if feasible. Inconclusive evidence warrants more independent cases before claiming an advantage.
 - **3E.6** Physical validation when a printer is available.
