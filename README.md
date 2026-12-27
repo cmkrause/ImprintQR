@@ -132,3 +132,5 @@ Results include version, mask, error correction, module count, validation attemp
 ### Preview migration
 
 Replace the old top-level `text` with `imprint`, `box` with `block` and `boxes` with `lines`. Read normalized text and colors through the result's imprint. Structured text objects keep the field `text`. Use hexadecimal or RGB colors instead of named colors. Both libraries now use native generation for unlettered designs when no imprint is supplied to `generate`.
+
+The [internal bitmap format](specification/bitmap.md) is versioned independently of Tiny5. See [JSON, PCF and binary benchmarks](experiments/bitmap-formats.md).

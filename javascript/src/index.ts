@@ -52,7 +52,9 @@ export {fontVersion};
 function loadTiny5() {
   if (!fontPromise) {
     const glyphs = new Map<string, Glyph>();
-    const packed: number[][] = JSON.parse(fontSource).glyphs;
+    const resource = JSON.parse(fontSource);
+    if (resource.formatVersion !== 1) throw new Error("Unsupported internal bitmap format");
+    const packed: number[][] = resource.glyphs;
     for (const [code, advance, width, xOffset, yOffset, ...bits] of packed) {
       const rows = bits.map(value =>
         Array.from({length: width}, (_, x) => Boolean(value & (1 << (width-1-x)))));

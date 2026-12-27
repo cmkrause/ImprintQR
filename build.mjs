@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const assets = "python/src/imprintqr/";
 execFileSync(process.execPath, ["tools/font.mjs"], {stdio:"inherit"});
-const font=readFileSync(assets+"Tiny5.json","utf8");
+const font=readFileSync(assets+"Tiny5.bitmap.json","utf8");
 writeFileSync("javascript/src/font.ts",
   "export const fontVersion = "+JSON.stringify(JSON.parse(font).version)+"; const data:string = "+JSON.stringify(font)+"; export default data;");
 const compile = (...args) => execFileSync(process.execPath, ["node_modules/typescript/bin/tsc","--target","es2022","--module","esnext","--moduleResolution","bundler","--strict","--skipLibCheck", ...args], {stdio:"inherit"});

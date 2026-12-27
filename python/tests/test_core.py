@@ -6,6 +6,15 @@ from imprintqr import generate
 
 
 class TestGeneration(unittest.TestCase):
+    def test_bitmap_version(self):
+        from imprintqr import core
+        from unittest.mock import patch
+
+        with patch.object(Path, "read_bytes", return_value=b'{"formatVersion":2}'):
+            with self.assertRaisesRegex(ValueError, "Unsupported internal bitmap"):
+                core._bitmap_resource.__wrapped__()
+        self.assertEqual(core._bitmap_resource()["formatVersion"], 1)
+
     def test_vectors(self):
         path = Path(__file__).resolve().parents[2] / "test-vectors/cases.json"
         for case in json.loads(path.read_text()):

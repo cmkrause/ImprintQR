@@ -324,15 +324,22 @@ class _TextOverlay:
 
 
 @lru_cache(maxsize=1)
+def _bitmap_resource():
+    resource = json.loads(Path(__file__).with_name("Tiny5.bitmap.json").read_bytes())
+    if type(resource.get("formatVersion")) is not int or resource["formatVersion"] != 1:
+        raise ValueError("Unsupported internal bitmap format")
+    return resource
+
+
 def _font_version():
-    return json.loads(Path(__file__).with_name("Tiny5.json").read_bytes())["version"]
+    return _bitmap_resource()["version"]
 
 
 # Tiny5 Project Authors, SIL OFL 1.1. See assets/fonts/Tiny5/SOURCE.md.
 @lru_cache(maxsize=1)
 def _load_tiny5_bdf() -> dict[str, _BDFGlyph]:
     """Expand the packed BDF rows with the original advance and offsets."""
-    packed = json.loads(Path(__file__).with_name("Tiny5.json").read_bytes())
+    packed = _bitmap_resource()
     glyphs = {}
     for code, advance, width, x, y, *bits in packed["glyphs"]:
         rows = tuple(

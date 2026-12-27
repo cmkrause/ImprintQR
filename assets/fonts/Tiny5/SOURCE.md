@@ -6,7 +6,7 @@ The canonical, unmodified [Tiny5.bdf](Tiny5.bdf) and [OFL.txt](OFL.txt) come fro
 
 ## Distribution
 
-The generated Python package resource `Tiny5.json` is a format conversion by ImprintQR under the same OFL. It contains all Unicode-encoded glyphs, excluding unencoded alternates. Each row holds the Unicode value, horizontal advance, width, x and y offsets, then one integer per scanline in top-to-bottom order. Bit width−1 is leftmost. Height is the number of scanlines. The JS build embeds this same data. Both distributions include the matching copyright and license. The generated resource is committed so standalone Python builds require neither Node nor a network connection.
+The generated Python package resource `Tiny5.bitmap.json` is a format conversion by ImprintQR under the same OFL. It contains all Unicode-encoded glyphs, excluding unencoded alternates. Each row holds the Unicode value, horizontal advance, width, x and y offsets, then one integer per scanline in top-to-bottom order. Bit width−1 is leftmost. Height is the number of scanlines. The JS build embeds this same data. Both distributions include the matching copyright and license. The generated resource is committed so standalone Python builds require neither Node nor a network connection.
 
 ## Update process
 
@@ -22,3 +22,5 @@ python javascript/interop_test.py
 ```
 
 Only the update command downloads a font. The script refreshes both upstream files, the pin and the Python resources. Review the upstream source and license changes before accepting new hashes. Verify the new glyphs and compare representative designs before committing. Build Python packages from a clean tree to avoid obsolete files in local setuptools build directories. If using manually verified upstream files, place them here and use `--local FULL_40_CHARACTER_COMMIT_ID`. No automatic tracking of the main branch occurs.
+
+See the [internal bitmap specification](../../../specification/bitmap.md) and [format measurements](../../../experiments/bitmap-formats.md).

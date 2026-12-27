@@ -37,8 +37,8 @@ assert.equal(rows.size,Number(source.match(/^CHARS (\d+)/m)[1]));
 const json=o=>JSON.stringify(o,null,2)+"\n";
 const pin={revision:revision??JSON.parse(readFileSync(dir+"pin.json")).revision,
   version,characters:rows.size,bdfSHA256:digest(bdf),licenseSHA256:digest(license)};
-const packed=JSON.stringify({version,glyphs:Array.from(rows.values())})+"\n";
-const files={"Tiny5.json":packed,"Tiny5-OFL.txt":license.toString()};
+const packed=JSON.stringify({formatVersion:1,version,glyphs:Array.from(rows.values())})+"\n";
+const files={"Tiny5.bitmap.json":packed,"Tiny5-OFL.txt":license.toString()};
 if(update||mode==="--local"){
   assert.match(revision??"",/^[a-f0-9]{40}$/);
   if(update){
