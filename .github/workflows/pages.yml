@@ -1,5 +1,22 @@
 name: Deploy Studio
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "website/**"
+      - "javascript/**"
+      - "assets/**"
+      - "python/src/imprintqr/Tiny5*"
+      - "python/LICENSE"
+      - "tools/*.mjs"
+      - "test-vectors/**"
+      - "package.json"
+      - "package-lock.json"
+      - "build.mjs"
+      - "LICENSE"
+      - ".github/workflows/pages.yml"
 permissions:
   contents: read
   pages: write
