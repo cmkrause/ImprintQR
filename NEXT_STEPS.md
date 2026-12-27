@@ -19,8 +19,8 @@ Phase 3C.1b added original destination checks, explicit settings-only recovery, 
 - [3E.5](experiments/validation/README.md) completed the frozen run. Both strict modes passed clean checks with the two primary decoders. Ranking had mixed results. The 72 cases are now historical.
 - [3E.5a](experiments/compatibility/README.md) found clean alternatives for both ZBar misses and six related cases across 12 reader configurations. The adaptive search is diagnostic only.
 - [3E.5b](experiments/offset/README.md) compared offsets and masks. Keep centering by default. Review the four visual pairs and prototype opt-in axis-only recovery capped at two modules.
-- **3E.5c** Investigate Unicode and incorrect destinations. Check reader regressions including case 47.
-- **3E.5d** Freeze a portable trigger and validate on fresh designs. Require unchanged artwork and exact clean reads.
+- [3E.5c](experiments/destinations/README.md) isolated Unicode interpretation and a legacy reader defect. Test explicit UTF-8 ECI for non-ASCII data in both implementations, with capacity, reserve and mixed-reader regression checks before adoption.
+- **3E.5d** Prototype byte-identical Python and TypeScript ECI handling. Include case 47 as a mask regression. Freeze the centered retry rule before new independent tests, and assess optional movement separately.
 - **3E.5e** Benchmark end-to-end generation including recovery in both libraries before deciding on profiles.
 - **3E.6** Physical validation when a printer is available. Include readability and scan distance, especially on designs where the grid grew.
 
