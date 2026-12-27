@@ -114,7 +114,7 @@ with TemporaryDirectory() as directory:
         page.set_default_timeout(10000)
 
         def serve(route):
-            name = route.request.url.split("/")[-1] or "index.html"
+            name = route.request.url.split("?", 1)[0].split("/")[-1] or "index.html"
             if name in ["index.html", "main.js", "main.css", "favicon.svg", "logo.svg"]:
                 route.fulfill(path="dist/" + name)
             else:
