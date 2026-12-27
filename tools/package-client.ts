@@ -4,7 +4,6 @@ import QR, { generate, load, fontVersion, type QRResult, type GenerateOptions } 
 const options: GenerateOptions = {
   data: "https://example.com/café/東京",
   imprint: { type: "text", text: ["QR", "LAB"], colors: ["#05a", [30, 70, 120]], background: "lines" },
-  profile: "fast",
   minVersion: 5,
   minErrorCorrection: "Q",
 };

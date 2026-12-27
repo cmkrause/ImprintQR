@@ -182,12 +182,11 @@ export async function settings(file: Blob | Uint8Array, allowUnverified: boolean
   const s = JSON.parse(decoder.decode(found[0]));
   if (
     s?.format !== "imprintqr" ||
-    s.formatVersion !== 1 ||
+    ![1, 2].includes(s.formatVersion) ||
     ![
       "data",
       "imprint",
       "encoding",
-      "profile",
       "minVersion",
       "maxVersion",
       "minErrorCorrection",

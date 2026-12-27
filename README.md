@@ -65,11 +65,11 @@ const png = await QRCode.toDataURL("https://example.com", {
 
 Both functions accept an optional canvas first, a string payload, then an optional options object. They resolve to the supplied or newly created canvas and an image data URL, respectively. Plain calls use the bundled qrcode browser renderer. Lettered data URLs are PNG. This subset excludes callbacks, segment arrays, Node server rendering and the Python QRCode class.
 
-Lettered calls support `colors`, `background`, `profile` and `encoding`. JavaScript also supports `onProgress`. Use Python `box_size` and `border` or JavaScript `scale` and `margin` (integer defaults 16 and 4, minimums 1 and 4). Unsupported lettering options raise an exception or reject the Promise. These include fixed versions, correction levels, masks, exact image widths and custom module styling. Remove those constraints to allow automatic selection. Empty lettering is invalid.
+Lettered calls support `colors`, `background` and `encoding`. JavaScript also supports `onProgress`. Use Python `box_size` and `border` or JavaScript `scale` and `margin` (integer defaults 16 and 4, minimums 1 and 4). Unsupported lettering options raise an exception or reject the Promise. These include fixed versions, correction levels, masks, exact image widths and custom module styling. Remove those constraints to allow automatic selection. Empty lettering is invalid.
 
 ## Development
 
-[Selection 0.5](specification/algorithm.md) reserves at least one correctable codeword per block for text designs. Each library verifies with its own decoder at several scales and rechecks PNG and SVG exports at the requested size. If a grid fails, recovery may add up to three versions within your limits. Each adds four modules per side. Keep the module size constant to preserve physical lettering size. Use a maximum version when space is limited. Generation fails explicitly if no verified candidate fits. [Development results](experiments/resilience/production.md) cover software checks only. Test real displays and prints before distribution.
+[Selection 0.6](specification/algorithm.md) reserves at least one correctable codeword per block for text designs. Each library verifies with its own decoder at several scales and rechecks PNG and SVG exports at the requested size. If a grid fails, recovery may add up to three versions within your limits. Each adds four modules per side. Keep the module size constant to preserve physical lettering size. Use a maximum version when space is limited. Generation fails explicitly if no verified candidate fits. [Development results](experiments/resilience/production.md) cover software checks only. Test real displays and prints before distribution.
 
 - To run browser compatibility checks after building, install Playwright with `python -m pip install playwright`, run `python -m playwright install chromium`, then `python javascript/browser_test.py` and `python javascript/interop_test.py`.
 - [Specification](specification/algorithm.md) covers layout, candidate search and validation.
@@ -134,14 +134,15 @@ Python takes positional `data` and `imprint`, then keyword-only options. JavaScr
 | min_version | minVersion | Smallest allowed version, default 1 |
 | max_version | maxVersion | Largest allowed version, default 40 |
 | min_error_correction | minErrorCorrection | L (default), M, Q or H |
-| profile | profile | resilient (default) prioritizes the weakest block, then fewer damaged codewords. fast accepts the first verified eligible mask |
-| encoding | encoding | byte (default) uses one UTF-8 segment. auto allows encoder-specific segmentation |
+| encoding | encoding | byte (default) uses one UTF-8 segment with ECI 26 for non-ASCII data. auto allows encoder-specific segmentation |
 
-Supply styling alongside a string or list, or inside the structured imprint. Mixing both forms is an error. When changing the number of lines in a saved design, supply matching colors. Studio requests fast previews by default. Both generate functions accept `scale` and `border`. Scale defaults to 16 pixels per module and border to four modules. Use positive integer scales and borders of at least four. The export limit is 8192 pixels per side.
+Supply styling alongside a string or list, or inside the structured imprint. Mixing both forms is an error. When changing the number of lines in a saved design, supply matching colors. Both generate functions accept `scale` and `border`. Scale defaults to 16 pixels per module and border to four modules. Use positive integer scales and borders of at least four. The export limit is 8192 pixels per side.
 
-Results include version, mask, error correction, module count, validation attempts and algorithm version. Python exposes an immutable RGB matrix and JavaScript returns a copy of the flat RGBA pixels. Diagnostics expose `weakest_margin` / `weakestMargin` and `damaged_codewords` / `damagedCodewords`. Ordinary symbols have a null margin. Search stops at the first verified candidate in profile order, so the verified count is one and the old simulation score is null. PNG and SVG size overrides can fail verification. Regenerate with the new scale and border to search for another mask.
+Results include version, mask, error correction, module count, validation attempts and algorithm version. Python exposes an immutable RGB matrix and JavaScript returns a copy of the flat RGBA pixels. Diagnostics expose `weakest_margin` / `weakestMargin` and `damaged_codewords` / `damagedCodewords`. Ordinary symbols have a null margin. Search stops at the first verified candidate in ranked order, so the verified count is one and the old simulation score is null. PNG and SVG size overrides can fail verification. Regenerate with the new scale and border to search for another mask.
 
 ### Preview migration
+
+Selection 0.6 uses a single ranked search in Studio and both libraries. Remove the `profile` option from calls. Each candidate must leave at least one spare correctable word per block for imprinted codes. The search prioritizes the weakest block, then fewer damaged words, then the lowest mask number. Editable format 2 drops the profile setting. Format 1 artwork still undergoes the same destination check before regenerating with the current algorithm.
 
 Replace the old top-level `text` with `imprint`, `box` with `block` and `boxes` with `lines`. Read normalized text and colors through the result's imprint. Structured text objects keep the field `text`. Use hexadecimal or RGB colors instead of named colors. Both libraries now use native generation for unlettered designs when no imprint is supplied to `generate`.
 

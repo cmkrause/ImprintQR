@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import jsQR from "jsqr";
 const cases = JSON.parse(readFileSync("test-vectors/cases.json"));
-for (const profile of ["fast","resilient"]) for (const options of cases) {
+for (const options of cases) {
   const {data:url, background:mode} = options;
-  const {pixels,moduleCount:n,version,errorCorrection,mask} = await generate({...options,profile});
+  const {pixels,moduleCount:n,version,errorCorrection,mask} = await generate({...options});
   assert.equal(n,17+4*version);
   const side = (n+8)*8;
   const rgba = new Uint8ClampedArray(side*side*4).fill(255);
@@ -19,13 +19,17 @@ for (const profile of ["fast","resilient"]) for (const options of cases) {
 const options = {data:"https://example.com/café/東京", imprint:"CAFE", colors:"#0054a4", background:"lines"};
 const byte = await generate(options);
 assert.equal(byte.version,5);
-assert.deepEqual(byte, await generate({...options,encoding:"byte",profile:"resilient"}));
-for (const invalid of [{data:""}, {colors:[]}, {encoding:"invalid"}, {profile:"invalid"}])
+assert.deepEqual(byte, await generate({...options,encoding:"byte"}));
+for (const invalid of [{data:""}, {colors:[]}, {encoding:"invalid"}, {profile:"fast"}])
   await assert.rejects(generate({...options,...invalid}));
 await generate({data:"1234567890",imprint:"A",encoding:"auto"});
 
 // Fixed byte-mode source grids use explicit parameters, independent of decoder choices.
-const {default:encoder} = await import("qrcode");
+const {build} = await import("esbuild");
+const {eciPlugin} = await import("../tools/eci.mjs");
+await build({entryPoints:["qrcode/lib/core/qrcode.js"],bundle:true,platform:"node",
+  outfile:"build/vector-encoder.cjs",plugins:[eciPlugin()]});
+const {default:encoder} = await import("../build/vector-encoder.cjs");
 for (const {data,version,ec,mask,rows} of JSON.parse(readFileSync("test-vectors/byte-grids.json"))) {
   const {modules}=encoder.create([{mode:"byte",data:new TextEncoder().encode(data)}],
     {version,errorCorrectionLevel:ec,maskPattern:mask});
@@ -37,13 +41,12 @@ const fragile = {
   data:"https://development.example.org/go/58ET3VL5",
   imprint:"GEOG001", colors:"#959595", background:"outline",
 };
-for (const profile of ["fast","resilient"]) {
-  await assert.rejects(generate({...fragile,profile,maxVersion:5}), {code:"GENERATION"});
-  const q = await generate({...fragile,profile});
+{
+  await assert.rejects(generate({...fragile,maxVersion:5}), {code:"GENERATION"});
+  const q = await generate({...fragile});
   assert.deepEqual([q.version,q.errorCorrection,q.imprint.text],[6,"H",["GEOG001"]]);
   assert(q.diagnostics.weakestMargin >= 1);
-  if (profile === "resilient")
-    assert.deepEqual([q.mask,q.diagnostics.weakestMargin,q.diagnostics.damagedCodewords],[6,5,33]);
+  assert.deepEqual([q.mask,q.diagnostics.weakestMargin,q.diagnostics.damagedCodewords],[6,5,33]);
 }
 const sized = await generate({...fragile,scale:7,border:5});
 assert.equal(sized.scale,7);

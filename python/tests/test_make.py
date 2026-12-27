@@ -20,7 +20,6 @@ class MakeTests(unittest.TestCase):
             imprint=["HELLO", "WORLD"],
             colors=["#0054a4", "#f58220"],
             background="lines",
-            profile="fast",
         )
         image = qr.make(data, box_size=8, border=6, **opts)
         expected = qr.generate(data, **opts).render(8, 6)

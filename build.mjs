@@ -1,3 +1,4 @@
+import {eciPlugin} from "./tools/eci.mjs";
 import {applyNotices} from "./tools/notices.mjs";
 import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
@@ -9,7 +10,7 @@ writeFileSync("javascript/src/font.ts",
   "export const fontVersion = "+JSON.stringify(JSON.parse(font).version)+"; const data:string = "+JSON.stringify(font)+"; export default data;");
 const compile = (...args) => execFileSync(process.execPath, ["node_modules/typescript/bin/tsc","--target","es2022","--module","esnext","--moduleResolution","bundler","--strict","--skipLibCheck", ...args], {stdio:"inherit"});
 compile("--declaration","--emitDeclarationOnly","--outDir","javascript/dist","javascript/src/index.ts");
-const bundle = {entryPoints:["javascript/src/index.ts"], bundle:true, minify:true};
+const bundle = {plugins:[eciPlugin()],entryPoints:["javascript/src/index.ts"], bundle:true, minify:true};
 const library = await build({...bundle,metafile:true,format:"esm",outfile:"javascript/dist/index.js"});
 await build({...bundle,format:"iife",globalName:"ImprintQR",outfile:"javascript/dist/imprintqr.min.js"});
 compile("--noEmit","--jsx","react-jsx","website/main.tsx");

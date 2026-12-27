@@ -31,7 +31,7 @@ with sync_playwright() as pw:
           canvas.toDataURL() !== expected || await toDataURL(data,plain) !== expected)
         throw Error("Ordinary output differs");
       const opts = {imprint:"MENU", colors:"#0054a4", background:"outline",
-                    profile:"fast", scale:8, margin:5};
+                    scale:8, margin:5};
       if (await toCanvas(canvas,data,opts) !== canvas ||
           canvas.style.width !== canvas.width + "px") throw Error("Canvas reuse");
       const png = canvas.toDataURL();

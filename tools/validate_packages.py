@@ -65,7 +65,7 @@ with TemporaryDirectory() as temp:
         page.context.set_offline(True)
         page.add_script_tag(path=project / "node_modules/imprintqr/dist/imprintqr.min.js")
         result = page.evaluate("""async () => {
-          const q=await ImprintQR.generate({data:"Offline 🌎",imprint:"QR",profile:"fast"});
+          const q=await ImprintQR.generate({data:"Offline 🌎",imprint:"QR"});
           const canvas=document.createElement("canvas");
           ImprintQR.drawResult(canvas,q);
           const png=await ImprintQR.load(new Blob([await q.toPNG()]));

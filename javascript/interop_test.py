@@ -15,7 +15,6 @@ with TemporaryDirectory() as directory:
         min_version=5,
         max_version=12,
         min_error_correction="Q",
-        profile="fast",
     )
     for ext in ["png", "svg"]:
         original.save(root / f"py.{ext}", scale=9, border=5)
@@ -42,7 +41,7 @@ with TemporaryDirectory() as directory:
         writeFileSync(dir+"js."+ext,await exportImage({}));
         writeFileSync(dir+"flat."+ext,await exportImage({metadata:false}));
       }
-      const ordinary=await generate({data:"test",profile:"fast"});
+      const ordinary=await generate({data:"test"});
       assert.equal(ordinary.imprint,null);
       await assert.rejects(generate({data:"test",maxVersion:0}));
       await assert.rejects(generate({data:"test",imprint:{type:"text",text:"A"},colors:"#000"}));

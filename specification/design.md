@@ -1,4 +1,4 @@
-# Editable design format 1
+# Editable design format 2
 
 Native PNG and SVG exports embed one UTF-8 JSON object unless metadata is disabled. No sidecar, rendered matrix, selected version, mask, score or search history is stored. The visible image is the record of the exact pattern.
 
@@ -11,8 +11,8 @@ Example settings
 ```json
 {
   "format": "imprintqr",
-  "formatVersion": 1,
-  "algorithmVersion": "0.4",
+  "formatVersion": 2,
+  "algorithmVersion": "0.6",
   "data": "https://example.com",
   "imprint": {
     "type": "text",
@@ -22,7 +22,6 @@ Example settings
     "colors": ["#0055aa"],
     "background": "outline"
   },
-  "profile": "fast",
   "encoding": "byte",
   "minVersion": 1,
   "maxVersion": 40,
@@ -31,6 +30,8 @@ Example settings
   "border": 4
 }
 ```
+
+Readers accept revisions 1 and 2. Revision 1 profiles are ignored during regeneration. Both revisions require the original destination verification described below. New exports always use revision 2 and omit the former profile field.
 
 Use null for an absent imprint. Imprint colors are normalized six-digit hexadecimal, one per line. The algorithm revision records the exporter’s selection rules. It never forces a historical implementation. Loading can fail when a decoder cannot validate the requested design under its original constraints.
 

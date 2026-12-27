@@ -43,7 +43,6 @@ def make(data=None, *, imprint=None, **options):
         "colors",
         "background",
         "encoding",
-        "profile",
         "min_version",
         "max_version",
         "min_error_correction",

@@ -8,7 +8,7 @@ Phase 3C.1b added original destination checks, explicit settings-only recovery, 
 
 [Phase 3D](experiments/package-validation.md) verified local packages, byte grids, Unicode and independent decoding. Follow up on hosted CI results. The simulated comparison did not establish a scan advantage for resilient mode.
 
-[Phases 3E.1–3](experiments/resilience/README.md) measured the mask-selection ceiling. Keep Studio and releases queued while evaluating resilience.
+[Phases 3E.1–3](experiments/resilience/README.md) measured the mask-selection ceiling. The current production decision is recorded in 3E.5f.
 
 - [3E.4a](experiments/resilience/structure.md) measured structural damage. Fewest damaged codewords led the standalone rules.
 - [3E.4b](experiments/resilience/rules.md) compared six rules. Carry B forward with A and plain codeword count as controls. Preserve the complete imprint and its legibility. Drop pattern repairs that alter lettering or background. Review side-by-side outlines and other visual regressions before adoption.
@@ -21,13 +21,13 @@ Phase 3C.1b added original destination checks, explicit settings-only recovery, 
 - [3E.5b](experiments/offset/README.md) compared offsets and masks. Keep centering by default. Review the four visual pairs and prototype opt-in axis-only recovery capped at two modules.
 - [3E.5c](experiments/destinations/README.md) isolated Unicode interpretation and a legacy reader defect. Test explicit UTF-8 ECI for non-ASCII data in both implementations, with capacity, reserve and mixed-reader regression checks before adoption.
 - [3E.5d](experiments/centered/README.md) supports UTF-8 ECI for non-ASCII byte mode. Centered retries lost reads outside the screen. Keep the native screening panel experimental and movement disabled.
-- [3E.5e](experiments/packages/README.md) tested isolated packages. Recommend a single public ranked path, with fast retained as an internal comparison. Production remains unchanged.
-- **3E.5f** Implement the approved profile decision and non-ASCII byte-mode ECI in maintained source. Update editable metadata, versioning, tests, docs and examples together. Verify package parity and time large batches before publishing.
+- [3E.5e](experiments/packages/README.md) tested isolated packages. Recommend a single public ranked path, with fast retained as an internal comparison. The profile decision was implemented in 3E.5f.
+- [3E.5f](experiments/batch/README.md) implemented selection 0.6 and editable format 2. Both libraries and Studio now use one centered, ranked search. Proceed to Studio while waiting for physical tests.
 - **3E.6** Physical validation when a printer is available. Include readability and scan distance, especially on designs where the grid grew.
 
 1. **Phase 4 — Studio and documentation.** Prototype generation and export in a persistent Web Worker, ignore stale results and verify mobile interaction. Use one automatic Studio path. Add examples and reference pages before deploying Pages when approved.
 2. **Phase 5 — Release.** Recheck release notices, set up trusted publishing, tag releases and add citation metadata.
 
-Before making scan-quality claims, print the Phase 1 sheet and compare both profiles on additional paired designs. Record device, print size, lighting, readability and exact scan results.
+Before making scan-quality claims, print the Phase 1 sheet and compare current designs with matching plain controls. Record device, print size, lighting, readability and exact scan results.
 
 Plan synchronized feature releases and independent patches. Verify Python 3.10+ on Linux, macOS and Windows, Node generation, and modern desktop and mobile browsers before advertising support. Keep graphical imprints for a future release.

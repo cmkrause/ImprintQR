@@ -36,7 +36,7 @@ _RESILIENCE_PROFILES = (
 )
 
 
-ALGORITHM_VERSION = "0.5"
+ALGORITHM_VERSION = "0.6"
 
 
 class InvalidOptionError(ValueError):
@@ -120,7 +120,6 @@ class QRResult:
     error_correction: str
     mask: int
     attempts: int
-    profile: str
     encoding: str
     min_version: int
     max_version: int
@@ -158,7 +157,6 @@ class QRResult:
             for k in (
                 "data",
                 "imprint",
-                "profile",
                 "encoding",
                 "min_version",
                 "max_version",
@@ -194,11 +192,10 @@ class QRResult:
         return json.dumps(
             dict(
                 format="imprintqr",
-                formatVersion=1,
+                formatVersion=2,
                 algorithmVersion=self.algorithm_version,
                 data=self.data,
                 imprint=imprint,
-                profile=self.profile,
                 encoding=self.encoding,
                 minVersion=self.min_version,
                 maxVersion=self.max_version,
@@ -310,7 +307,7 @@ def load(path, *, allow_unverified=False):
         s = json.loads(settings[0])
         if not isinstance(s, dict) or type(s.get("imprint")) not in (dict, type(None)):
             raise InvalidOptionError("Invalid imprint")
-        if s["format"] != "imprintqr" or s["formatVersion"] != 1:
+        if s["format"] != "imprintqr" or type(s["formatVersion"]) is not int or s["formatVersion"] not in (1, 2):
             raise InvalidOptionError("Unsupported design format")
         i = s["imprint"]
         if i is not None:
@@ -323,7 +320,6 @@ def load(path, *, allow_unverified=False):
         qr = generate(
             s["data"],
             i,
-            profile=s["profile"],
             encoding=s["encoding"],
             min_version=s["minVersion"],
             max_version=s["maxVersion"],
@@ -666,15 +662,43 @@ def _encode(data, version, error, mask, encoding):
         return segno.make_qr(
             data, version=version, error=error, mask=mask, boost_error=False
         ).matrix
-    qr = qrcode.QRCode(
-        version=version,
-        border=0,
-        mask_pattern=mask,
-        error_correction=getattr(qrcode.constants, "ERROR_CORRECT_" + error),
-    )
-    qr.add_data(QRData(data.encode("utf-8"), mode=MODE_8BIT_BYTE))
-    qr.make(fit=False)
-    return qr.get_matrix()
+    qr = _byte_symbol(data, version, error)
+    qr.makeImpl(False, mask)
+    return qr.modules
+
+
+def _byte_symbol(data, version, error):
+    """Build one shared data/parity stream for every mask of this symbol."""
+    level = getattr(qrcode.constants, "ERROR_CORRECT_" + error)
+    qr = qrcode.QRCode(version=version, border=0, error_correction=level)
+    payload = data.encode("utf-8")
+    if data.isascii():
+        qr.add_data(QRData(payload, mode=MODE_8BIT_BYTE))
+        return qr
+
+    # qrcode has no ECI segment API. Prefix UTF-8 assignment 26 before byte mode.
+    blocks = qrcode.base.rs_blocks(version, level)
+    capacity = sum(block.data_count for block in blocks) * 8
+    width = qrcode.util.length_in_bits(MODE_8BIT_BYTE, version)
+    required = 12 + 4 + width + 8 * len(payload)
+    if required > capacity:
+        raise DataOverflowError("UTF-8 data exceeds symbol capacity")
+    bits = qrcode.util.BitBuffer()
+    bits.put(7, 4)
+    bits.put(26, 8)
+    bits.put(MODE_8BIT_BYTE, 4)
+    bits.put(len(payload), width)
+    for byte in payload:
+        bits.put(byte, 8)
+    # The ECI and byte headers together occupy whole bytes. A spare byte
+    # contains the terminator and zero alignment bits, then alternating pads.
+    remaining = (capacity - required) // 8
+    if remaining:
+        bits.put(0, 8)
+        for i in range(remaining - 1):
+            bits.put(0x11 if i % 2 else 0xEC, 8)
+    qr.data_cache = qrcode.util.create_bytes(bits, blocks)
+    return qr
 
 
 def _masks(data, version, error, encoding):
@@ -683,9 +707,7 @@ def _masks(data, version, error, encoding):
         for mask in range(8):
             yield _encode(data, version, error, mask, encoding)
         return
-    qr = qrcode.QRCode(version=version, border=0,
-                       error_correction=getattr(qrcode.constants, "ERROR_CORRECT_" + error))
-    qr.add_data(QRData(data.encode("utf-8"), mode=MODE_8BIT_BYTE))
+    qr = _byte_symbol(data, version, error)
     for mask in range(8):
         # The encoder's own mask search reuses data_cache via this method.
         qr.makeImpl(False, mask)
@@ -712,7 +734,6 @@ def generate(
     colors=None,
     background=None,
     encoding="byte",
-    profile="resilient",
     min_version=1,
     max_version=40,
     min_error_correction="L",
@@ -727,8 +748,8 @@ def generate(
         or min_error_correction not in _EC_LEVELS
     ):
         raise ConstraintError("Require 1 <= min_version <= max_version <= 40 and H, Q, M or L")
-    if profile not in ("fast", "resilient") or encoding not in ("auto", "byte"):
-        raise InvalidOptionError("Invalid profile or encoding")
+    if encoding not in ("auto", "byte"):
+        raise InvalidOptionError("Invalid encoding")
     if not isinstance(data, str) or not data.strip():
         raise InvalidOptionError("Supply nonblank string data")
     try:
@@ -763,7 +784,7 @@ def generate(
     def finish(matrix, mask, margin, words, version, error):
         return QRResult(
             tuple(map(tuple, matrix)), data, imprint, version, error, mask, attempts,
-            profile, encoding, min_version, max_version, min_error_correction,
+            encoding, min_version, max_version, min_error_correction,
             Diagnostics(1, None, margin if imprint else None, words), scale, border,
         )
 
@@ -790,14 +811,9 @@ def generate(
                 attempts += 1
                 margin, words = damage(raw, matrix, version, error) if imprint else (1, 0)
                 candidates.append((-margin, words, mask, matrix))
-                if profile == "fast" and margin >= 1 and _verified(
-                    matrix, data, scale, border, bool(imprint), reference, mask
-                ):
-                    return finish(matrix, mask, margin, words, version, error)
-            if profile == "resilient":
-                for neg, words, mask, matrix in sorted(candidates):
-                    if neg < 0 and _verified(matrix, data, scale, border, bool(imprint), reference, mask):
-                        return finish(matrix, mask, -neg, words, version, error)
+            for neg, words, mask, matrix in sorted(candidates):
+                if neg < 0 and _verified(matrix, data, scale, border, bool(imprint), reference, mask):
+                    return finish(matrix, mask, -neg, words, version, error)
             if anchor is None and any(
                 reference[m] if m in reference else _decodes_exactly(_render(grid), data)
                 for _, _, m, grid in candidates

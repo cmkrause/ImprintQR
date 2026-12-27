@@ -37,22 +37,21 @@ class TestGeneration(unittest.TestCase):
         with self.assertRaises(ValueError):
             generate(url, "A", encoding="invalid")
 
-    def test_profiles(self):
+    def test_ranked_recovery(self):
         from imprintqr import core
 
         case = dict(data="https://development.example.org/go/58ET3VL5",
                     imprint="GEOG001", colors="#959595", background="outline")
-        for profile in ("fast", "resilient"):
-            with self.assertRaises(core.GenerationError):
-                generate(**case, profile=profile, max_version=5)
-            q = generate(**case, profile=profile)
-            self.assertEqual((q.version, q.error_correction), (6, "H"))
-            self.assertGreaterEqual(q.diagnostics.weakest_margin, 1)
-            self.assertEqual(q.imprint.text, ("GEOG001",))
+        with self.assertRaises(core.GenerationError):
+            generate(**case, max_version=5)
+        q = generate(**case)
+        self.assertEqual((q.version, q.error_correction), (6, "H"))
+        self.assertGreaterEqual(q.diagnostics.weakest_margin, 1)
+        self.assertEqual(q.imprint.text, ("GEOG001",))
         self.assertEqual((q.mask, q.diagnostics.damaged_codewords), (6, 33))
         self.assertEqual(q.diagnostics.weakest_margin, 5)
-        with self.assertRaises(ValueError):
-            generate(**case, profile="invalid")
+        with self.assertRaises(TypeError):
+            generate(**case, profile="fast")
 
     def test_reject_unverified_exports(self):
         from dataclasses import replace
@@ -93,7 +92,7 @@ class TestGeneration(unittest.TestCase):
     def test_design(self):
         from imprintqr import TextImprint
 
-        self.assertIsNone(generate("test", profile="fast").imprint)
+        self.assertIsNone(generate("test").imprint)
         imprint = TextImprint("A", "#abc")
         self.assertEqual(imprint.colors, ((170, 187, 204),))
         with self.assertRaises(ValueError):

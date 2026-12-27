@@ -1,21 +1,24 @@
 import assert from "node:assert/strict";
 import { generate, load } from "imprintqr";
 import { readFileSync, writeFileSync } from "node:fs";
-const quick = { profile: "fast" };
+
 for (const [version, level, limit] of [
   [1, "H", 7],
   [1, "L", 17],
   [40, "H", 1273],
   [40, "L", 2953],
 ]) {
-  const opts = { ...quick, minVersion: version, maxVersion: version, minErrorCorrection: level };
+  const opts = { minVersion: version, maxVersion: version, minErrorCorrection: level };
+  const unicodeLimit = "é" + "a".repeat(limit - 3);
+  assert.equal((await generate({...opts, data:unicodeLimit})).version, version);
+  await assert.rejects(generate({...opts,data:unicodeLimit+"a"}), {code:"CAPACITY_EXCEEDED"});
   const q = await generate({ ...opts, data: "a".repeat(limit) });
   assert.equal(q.version, version);
   assert.equal(q.errorCorrection, level);
   await assert.rejects(generate({ ...opts, data: "a".repeat(limit + 1) }), { code: "CAPACITY_EXCEEDED" });
 }
 for (const data of ["é", "e\u0301", "汉字", "🌎", "a\0b", "a\r\nb", "  data  "]) {
-  const q = await generate({ data, ...quick });
+  const q = await generate({ data });
   assert.equal((await load(await q.toPNG())).data, data);
 }
 for (const [extra, code] of [

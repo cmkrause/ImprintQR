@@ -29,7 +29,6 @@ export default function Home() {
     { id: "sample-1", text: "IMPRINT", color: "#0054a4" },
     { id: "sample-2", text: "QR", color: "#f58220" },
   ]);
-  const [resilient, setResilient] = useState(false);
   const [mode, setMode] = useState<BackgroundMode>("outline");
   const [result, setResult] = useState<QRResult | null>(null);
   const [progress, setProgress] = useState<GenerationProgress | null>(null);
@@ -66,7 +65,6 @@ export default function Home() {
                 background: mode,
               },
           onProgress: setProgress,
-          profile: resilient ? "resilient" : "fast",
         }),
       );
     } catch (caught) {
@@ -75,7 +73,7 @@ export default function Home() {
     } finally {
       setBusy(false);
     }
-  }, [url, lines, mode, resilient, source, plain]);
+  }, [url, lines, mode, source, plain]);
 
   useEffect(() => {
     if (result && canvasRef.current) drawResult(canvasRef.current, result);
@@ -116,7 +114,6 @@ export default function Home() {
       setSource(qr);
       setResult(qr);
       setUrl(qr.data);
-      setResilient(qr.profile === "resilient");
       setPlain(!qr.imprint);
       const i = qr.imprint;
       if (i) {
@@ -350,21 +347,6 @@ export default function Home() {
                 </fieldset>
               </>
             )}
-            <label style={{ display: "block", marginTop: 24 }}>
-              <input
-                type="checkbox"
-                checked={resilient}
-                disabled={busy}
-                onChange={(event) => {
-                  setResilient(event.target.checked);
-                  setResult(null);
-                }}
-              />{" "}
-              Resilient mode
-              <small style={{ display: "block" }}>
-                Prefer masks that leave more error correction available behind the lettering.
-              </small>
-            </label>
             <button className="generate" type="submit" disabled={busy}>
               <span>{busy ? "Testing candidates…" : "Generate validated QR"}</span>
               <span>{busy ? "···" : "→"}</span>

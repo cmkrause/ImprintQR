@@ -4,7 +4,6 @@ import { png, svg, readPng, settings, dimensions, type RenderOptions } from "./d
 export type { RenderOptions } from "./design.js";
 import { damage } from "./damage.js";
 import jsQR from "jsqr";
-export type Profile = "fast" | "resilient";
 import type QRCodeTypes from "qrcode";
 
 export type BackgroundMode = "block" | "lines" | "outline";
@@ -261,7 +260,6 @@ export interface GenerateOptions {
   colors?: Color | Color[];
   background?: BackgroundMode;
   encoding?: "auto" | "byte";
-  profile?: Profile;
   minVersion?: number;
   maxVersion?: number;
   minErrorCorrection?: "H" | "Q" | "M" | "L";
@@ -320,7 +318,7 @@ function normalize({ imprint, colors, background }: GenerateOptions) {
 }
 
 export class QRResult {
-  readonly algorithmVersion = "0.5";
+  readonly algorithmVersion = "0.6";
   readonly #pixels: Uint8ClampedArray;
   readonly version: number;
   readonly errorCorrection: string;
@@ -331,7 +329,6 @@ export class QRResult {
     q: Candidate,
     readonly data: string,
     readonly imprint: ReturnType<typeof normalize>,
-    readonly profile: Profile,
     readonly encoding: "auto" | "byte",
     readonly minVersion: number,
     readonly maxVersion: number,
@@ -357,8 +354,8 @@ export class QRResult {
     return this.#pixels.slice();
   }
   private options() {
-    const { data, imprint, profile, encoding, minVersion, maxVersion, minErrorCorrection } = this;
-    return { data, imprint, profile, encoding, minVersion, maxVersion, minErrorCorrection };
+    const { data, imprint, encoding, minVersion, maxVersion, minErrorCorrection } = this;
+    return { data, imprint, encoding, minVersion, maxVersion, minErrorCorrection };
   }
   regenerate(changes: Partial<GenerateOptions> = {}) {
     const base: GenerateOptions = this.options();
@@ -378,7 +375,7 @@ export class QRResult {
     const json = metadata
       ? JSON.stringify({
           format: "imprintqr",
-          formatVersion: 1,
+          formatVersion: 2,
           algorithmVersion: this.algorithmVersion,
           ...this.options(),
           scale,
@@ -405,11 +402,11 @@ export class QRResult {
 }
 
 export async function load(file: Blob | Uint8Array, options: {allowUnverified?:boolean}={}) {
-  const { data, imprint, profile, encoding, minVersion, maxVersion, minErrorCorrection, scale, border } =
+  const { data, imprint, encoding, minVersion, maxVersion, minErrorCorrection, scale, border } =
     await settings(file,options.allowUnverified===true);
   if (imprint !== null && (imprint?.type !== "text" || imprint.font !== "Tiny5"))
     throw new ImprintError("Unsupported imprint");
-  return run({ data, imprint, profile, encoding, minVersion, maxVersion, minErrorCorrection }, scale, border);
+  return run({ data, imprint, encoding, minVersion, maxVersion, minErrorCorrection }, scale, border);
 }
 
 export async function generate(options: GenerateOptions) {
@@ -420,7 +417,6 @@ export async function generate(options: GenerateOptions) {
 async function run(options: GenerateOptions, scale: number, border: number) {
   const {
     data: payloadText,
-    profile = "resilient",
     encoding = "byte",
     minVersion = 1,
     maxVersion = 40,
@@ -434,7 +430,6 @@ async function run(options: GenerateOptions, scale: number, border: number) {
         "imprint",
         "colors",
         "background",
-        "profile",
         "encoding",
         "minVersion",
         "maxVersion",
@@ -461,7 +456,6 @@ async function run(options: GenerateOptions, scale: number, border: number) {
       q,
       payloadText,
       imprint,
-      profile,
       encoding,
       minVersion,
       maxVersion,
@@ -471,7 +465,6 @@ async function run(options: GenerateOptions, scale: number, border: number) {
       border,
     );
   };
-  if (profile !== "fast" && profile !== "resilient") throw new ImprintError("Invalid profile");
   if (typeof payloadText !== "string" || !payloadText.trim()) throw new ImprintError("Enter data to encode.");
   if (/[\uD800-\uDFFF]/u.test(payloadText))
     throw new ImprintError("Data contains an unpaired Unicode surrogate");
@@ -559,16 +552,13 @@ async function run(options: GenerateOptions, scale: number, border: number) {
         onProgress?.({ version, errorCorrection, attempts });
         const metrics = imprint ? damage(qr, pixels) : { weakestMargin: 1, damagedCodewords: 0 };
         const q = { pixels, moduleCount: qr.modules.size, version, errorCorrection, mask, attempts, ...metrics };
-        if (profile === "fast" && q.weakestMargin >= 1 && await verified(q)) return finish(q);
         candidates.push(q);
         await checkpoint();
       }
-      if (profile === "resilient") {
-        candidates.sort((a,b) => b.weakestMargin - a.weakestMargin ||
-          a.damagedCodewords - b.damagedCodewords || a.mask - b.mask);
-        for (const q of candidates) {
-          if (q.weakestMargin >= 1 && await verified(q)) return finish({...q, attempts});
-        }
+      candidates.sort((a,b) => b.weakestMargin - a.weakestMargin ||
+        a.damagedCodewords - b.damagedCodewords || a.mask - b.mask);
+      for (const q of candidates) {
+        if (q.weakestMargin >= 1 && await verified(q)) return finish({...q, attempts});
       }
       // Anchor at the original clean level before trying larger grids.
       if (anchor === undefined) {
@@ -643,7 +633,6 @@ async function renderBrowser(format: "toCanvas" | "toDataURL", args: BrowserArgs
     for (const key of [
       "colors",
       "background",
-      "profile",
       "encoding",
       "onProgress",
       "minVersion",
@@ -665,7 +654,6 @@ async function renderBrowser(format: "toCanvas" | "toDataURL", args: BrowserArgs
         "colors",
         "background",
         "encoding",
-        "profile",
         "onProgress",
         "minVersion",
         "maxVersion",
