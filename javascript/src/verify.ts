@@ -15,16 +15,16 @@ export class UnverifiedDesignError extends Error {
   }
 }
 
-export function svgPixels(xml: string) {
+export function svgPixels(xml: string, nativeSize = false) {
   const head =
-    /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="([1-9]\d{0,3})" height="\1" viewBox="0 0 ([1-9]\d{0,3}) \2" shape-rendering="crispEdges"><metadata id="imprintqr">[A-Za-z0-9+/=]{1,90000}<\/metadata><rect width="100%" height="100%" fill="white"\/>/.exec(
+    /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="([1-9]\d{0,3})" height="\1" viewBox="0 0 ([1-9]\d{0,3}) \2" shape-rendering="crispEdges">(?:<metadata id="imprintqr">[A-Za-z0-9+/=]{1,90000}<\/metadata>)?<rect width="100%" height="100%" fill="white"\/>/.exec(
       xml,
     );
   if (!head) throw new Error("Unsupported SVG structure");
   const width = Number(head[1]),
     n = Number(head[2]);
-  if (n < 29 || n > 1536 || width > 8192 || width % n) throw new Error("Invalid SVG dimensions");
-  const scale = Math.min(8, Math.floor(1536 / n)),
+  if (n < 29 || n > (nativeSize ? 8192 : 1536) || width > 8192 || width % n) throw new Error("Invalid SVG dimensions");
+  const scale = nativeSize ? width / n : Math.min(8, Math.floor(1536 / n)),
     side = n * scale;
   const rgba = new Uint8ClampedArray(side * side * 4).fill(255);
   const path = /<path fill="#([a-f0-9]{6})" d="/y;
@@ -65,11 +65,11 @@ function paeth(a: number, b: number, c: number) {
 
 // Decode non-interlaced 8-bit RGB PNGs, including Pillow's adaptive row filters.
 // Bound output by IHDR and keep only two rows plus a sampled verification image.
-export async function pngPixels(chunks: Uint8Array[], size: number) {
+export async function pngPixels(chunks: Uint8Array[], size: number, nativeSize = false) {
   const stream = new Blob(chunks.map((c) => c.slice()))
     .stream()
     .pipeThrough(new DecompressionStream("deflate"));
-  const step = Math.max(1, Math.ceil(size / 1536)),
+  const step = nativeSize ? 1 : Math.max(1, Math.ceil(size / 1536)),
     side = Math.ceil(size / step);
   const rgba = new Uint8ClampedArray(side * side * 4).fill(255);
   let row = new Uint8Array(size * 3),
@@ -125,3 +125,4 @@ export async function pngPixels(chunks: Uint8Array[], size: number) {
   if (y !== size) throw new Error("Truncated PNG data");
   return { rgba, side };
 }
+

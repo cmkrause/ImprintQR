@@ -18,6 +18,7 @@ from qrcode.util import QRData, MODE_8BIT_BYTE
 from qrcode.exceptions import DataOverflowError
 import segno
 import zxingcpp
+from .damage import damage
 from PIL import Image, ImageColor, ImageFilter
 
 _EC_LEVELS = ("H", "Q", "M", "L")
@@ -35,7 +36,7 @@ _RESILIENCE_PROFILES = (
 )
 
 
-ALGORITHM_VERSION = "0.4"
+ALGORITHM_VERSION = "0.5"
 
 
 class InvalidOptionError(ValueError):
@@ -106,6 +107,8 @@ def _size(scale, border, n=177):
 class Diagnostics:
     valid_masks: int
     resilience_score: int | None
+    weakest_margin: int | None = None
+    damaged_codewords: int = 0
 
 
 @dataclass(frozen=True)
@@ -144,7 +147,10 @@ class QRResult:
         scale = self.scale if scale is None else scale
         border = self.border if border is None else border
         _size(scale, border, self.module_count)
-        return _render(self.matrix, scale, border)
+        image = _render(self.matrix, scale, border)
+        if not _decodes_exactly(image, self.data):
+            raise GenerationError("Cannot verify the requested output size")
+        return image
 
     def regenerate(self, **changes):
         options = {
@@ -169,9 +175,7 @@ class QRResult:
                 colors=list(self.imprint.colors),
                 background=self.imprint.background,
             )
-        from dataclasses import replace
-
-        return replace(generate(**{**options, **changes}), scale=self.scale, border=self.border)
+        return generate(**{**options, "scale": self.scale, "border": self.border, **changes})
 
     def _settings(self, scale, border):
         i = self.imprint
@@ -210,11 +214,18 @@ class QRResult:
         from io import BytesIO
 
         out = BytesIO()
-        image = self.render(scale, border)
+        scale = self.scale if scale is None else scale
+        border = self.border if border is None else border
+        _size(scale, border, self.module_count)
+        image = _render(self.matrix, scale, border)
         info = PngInfo()
         if metadata:
             info.add_itxt("ImprintQR", self._settings(scale or self.scale, border or self.border))
         image.save(out, "PNG", pnginfo=info)
+        out.seek(0)
+        with Image.open(out) as saved:
+            if not _decodes_exactly(saved.convert("RGB"), self.data):
+                raise GenerationError("Cannot verify the exported PNG destination")
         return out.getvalue()
 
     def to_svg(self, *, scale=None, border=None, metadata=True):
@@ -236,7 +247,12 @@ class QRResult:
                     paths.setdefault(c, []).append(f"M{x} {y}h1v1h-1z")
         for color, commands in paths.items():
             parts.append('<path fill="#%02x%02x%02x" d="' % color + "".join(commands) + '"/>')
-        return "".join(parts) + "</svg>"
+        from .verification import svg_image
+
+        xml = "".join(parts) + "</svg>"
+        if not _decodes_exactly(svg_image(xml.encode(), native_size=True), self.data):
+            raise GenerationError("Cannot verify the exported SVG destination")
+        return xml
 
     def save(self, path, **options):
         dest = Path(path)
@@ -250,7 +266,6 @@ class QRResult:
 
 def load(path, *, allow_unverified=False):
     """Read editable settings and generate a new validated symbol locally."""
-    from dataclasses import replace
     import zlib
     from .verification import verify
 
@@ -311,10 +326,9 @@ def load(path, *, allow_unverified=False):
             encoding=s["encoding"],
             min_version=s["minVersion"],
             max_version=s["maxVersion"],
-            min_error_correction=s["minErrorCorrection"],
+            min_error_correction=s["minErrorCorrection"], scale=s["scale"], border=s["border"],
         )
-        _size(s["scale"], s["border"], qr.module_count)
-        return replace(qr, scale=s["scale"], border=s["border"])
+        return qr
     except (KeyError, TypeError, json.JSONDecodeError, RecursionError) as exc:
         raise InvalidOptionError("Invalid ImprintQR settings") from exc
 
@@ -544,7 +558,9 @@ def _render(matrix: Sequence[Sequence[tuple[int, int, int]]], scale=16, border=4
 
 
 def _decodes_exactly(image: Image.Image, expected: str) -> bool:
-    result = zxingcpp.read_barcode(image, text_mode=zxingcpp.TextMode.Plain)
+    result = zxingcpp.read_barcode(
+        image, formats=zxingcpp.BarcodeFormat.QRCode, text_mode=zxingcpp.TextMode.Plain
+    )
     return result is not None and result.text == expected
 
 
@@ -660,6 +676,13 @@ def _encode(data, version, error, mask, encoding):
     return qr.get_matrix()
 
 
+def _verified(matrix, data, scale, border, lettered):
+    required = [(scale, border)]
+    if lettered:
+        required.extend((s, 4) for s in (4, 16, 3, 5, 6, 8, 10, 12))
+    return all(_decodes_exactly(_render(matrix, s, b), data) for s,b in dict.fromkeys(required))
+
+
 def generate(
     data: str,
     imprint=None,
@@ -671,6 +694,8 @@ def generate(
     min_version=1,
     max_version=40,
     min_error_correction="L",
+    scale=16,
+    border=4,
 ) -> QRResult:
     """Generate a validated ordinary QR or a text imprint within the specified constraints."""
     if (
@@ -712,9 +737,23 @@ def generate(
     else:
         min_fit = 1
     attempts = 0
+
+    def finish(matrix, mask, margin, words, version, error):
+        return QRResult(
+            tuple(map(tuple, matrix)), data, imprint, version, error, mask, attempts,
+            profile, encoding, min_version, max_version, min_error_correction,
+            Diagnostics(1, None, margin if imprint else None, words), scale, border,
+        )
+
+    # Anchor recovery at the first level that passes the original clean check.
+    # A weak imprint must not silently trade correction for a smaller grid.
+    floor = _EC_LEVELS.index(min_error_correction)
+    anchor = None
     for version in range(max(min_version, min_fit), max_version + 1):
-        for error in _EC_LEVELS[: _EC_LEVELS.index(min_error_correction) + 1]:
-            successful = []
+        if anchor is not None and version > anchor + 3:
+            break
+        for error in _EC_LEVELS[:floor + 1]:
+            candidates = []
             for mask in range(8):
                 try:
                     raw = _encode(data, version, error, mask, encoding)
@@ -723,32 +762,21 @@ def generate(
                 matrix = _candidate_matrix(raw, overlay)
                 if matrix is None:
                     continue
+                _size(scale, border, len(matrix))
                 attempts += 1
-                image = _render(matrix)
-                if _decodes_exactly(image, data):
-                    successful.append((mask, image, matrix))
-                    if profile == "fast":
-                        break
-            if successful:
-                mask, score = successful[0][0], None
-                if len(successful) > 1:
-                    mask, score = _rank(successful, data)
-                chosen = next(m for k, _, m in successful if k == mask)
-                return QRResult(
-                    tuple(map(tuple, chosen)),
-                    data,
-                    imprint,
-                    version,
-                    error,
-                    mask,
-                    attempts,
-                    profile,
-                    encoding,
-                    min_version,
-                    max_version,
-                    min_error_correction,
-                    Diagnostics(len(successful), score),
-                )
+                margin, words = damage(raw, matrix, version, error) if imprint else (1, 0)
+                candidates.append((-margin, words, mask, matrix))
+                if profile == "fast" and margin >= 1 and _verified(
+                    matrix, data, scale, border, bool(imprint)
+                ):
+                    return finish(matrix, mask, margin, words, version, error)
+            if profile == "resilient":
+                for neg, words, mask, matrix in sorted(candidates):
+                    if neg < 0 and _verified(matrix, data, scale, border, bool(imprint)):
+                        return finish(matrix, mask, -neg, words, version, error)
+            if anchor is None and any(_decodes_exactly(_render(c[3]), data) for c in candidates):
+                anchor, floor = version, _EC_LEVELS.index(error)
+                break
     if not attempts:
         raise CapacityError("Data exceeds permitted capacity")
-    raise GenerationError("No candidate decoded within the constraints")
+    raise GenerationError("No verified candidate within the size and correction limits")

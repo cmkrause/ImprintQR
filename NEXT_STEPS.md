@@ -14,7 +14,8 @@ Phase 3C.1b added original destination checks, explicit settings-only recovery, 
 - [3E.4b](experiments/resilience/rules.md) compared six rules. Carry B forward with A and plain codeword count as controls. Preserve the complete imprint and its legibility. Drop pattern repairs that alter lettering or background. Review side-by-side outlines and other visual regressions before adoption.
 - [3E.4c.1](experiments/resilience/repeats.md) found clean scale-dependent failures. Prioritize exact clean reads over ranking.
 - [3E.4c.2](experiments/resilience/strict.md) achieved exact clean PNG reads across the development set with one spare codeword per block and bounded growth. Keep this provisional until independent validation.
-- **3E.4c.3** Implement independently in Python and TypeScript. Test actual exports, negative cases, size caps, imprint preservation and parity. Fail explicitly when the requested constraints cannot be met.
+- [3E.4c.3](experiments/resilience/production.md) implemented independent selection and export verification.
+- **3E.4c.4** Benchmark both profiles, including large exports and browser responsiveness. Freeze policy before independent validation.
 - **3E.4c.4** Benchmark the validation cost and freeze a policy before holdout evaluation.
 - **3E.4d** Consider alternate levels only if needed and only where lettering retains its physical size and readability.
 - **3E.5** Freeze one candidate and the evaluation before using the 72 reserved designs once. Target at least 10% relative failure reduction versus fast per cross-decoder direction, no clean regressions and report uncertainty. Add a fresh decoder if feasible. Inconclusive evidence warrants more independent cases before claiming an advantage.

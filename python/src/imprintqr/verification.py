@@ -21,12 +21,12 @@ class UnverifiedDesignError(ValueError):
         )
 
 
-def svg_image(raw):
+def svg_image(raw, *, native_size=False):
     # Accept exactly the grammar emitted by the two exporters.
     head = re.match(
         rb'<svg xmlns="http://www\.w3\.org/2000/svg" width="([1-9]\d{0,3})" height="\1" '
         rb'viewBox="0 0 ([1-9]\d{0,3}) \2" shape-rendering="crispEdges">'
-        rb'<metadata id="imprintqr">[A-Za-z0-9+/=]{1,90000}</metadata>'
+        rb'(?:<metadata id="imprintqr">[A-Za-z0-9+/=]{1,90000}</metadata>)?'
         rb'<rect width="100%" height="100%" fill="white"/>',
         raw,
     )
@@ -35,8 +35,8 @@ def svg_image(raw):
     width, n = map(int, head.groups())
     if not 29 <= n <= width <= 8192 or width % n:
         raise ValueError("Invalid SVG dimensions")
-    side = min(1536, max(n, min(8, 1536 // n) * n))
-    if n > 1536:
+    side = width if native_size else min(1536, max(n, min(8, 1536 // n) * n))
+    if not native_size and n > 1536:
         raise ValueError("SVG grid too large for verification")
     image = Image.new("RGB", (n, n), "white")
     path = re.compile(rb'<path fill="#([a-f0-9]{6})" d="')

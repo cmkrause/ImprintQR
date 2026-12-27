@@ -32,42 +32,51 @@ class TestGeneration(unittest.TestCase):
     def test_byte(self):
         url = "https://example.com/café/東京"
         qr = generate(url, "CAFE", colors="#0054a4", background="lines")
-        self.assertEqual(qr.version, 4)
+        self.assertEqual(qr.version, 5)
         self.assertEqual(zxingcpp.read_barcode(qr.image).text, url)
         with self.assertRaises(ValueError):
             generate(url, "A", encoding="invalid")
 
     def test_profiles(self):
         from imprintqr import core
-        from unittest.mock import patch
 
-        def exhaustive(candidates, url):
-            def key(candidate):
-                mask, image, matrix = candidate
-                score = sum(
-                    i
-                    for i, profile in enumerate(core._RESILIENCE_PROFILES, 1)
-                    if core._decodes_exactly(
-                        core._degraded_sample(image, len(matrix), *profile), url
-                    )
-                )
-                return -score, core._mask_penalty(matrix), mask
-
-            winner = min(candidates, key=key)
-            return winner[0], -key(winner)[0]
-
-        args = ("https://example.org/field/27", "LAB")
-        with patch.object(core, "_rank", side_effect=AssertionError):
-            fast = generate(*args, profile="fast")
-        ranked = generate(*args, profile="resilient")
-        with patch.object(core, "_rank", exhaustive):
-            expected = generate(*args)
-        self.assertEqual(ranked.mask, expected.mask)
-        self.assertEqual(
-            (fast.version, fast.error_correction), (ranked.version, ranked.error_correction)
-        )
+        case = dict(data="https://development.example.org/go/58ET3VL5",
+                    imprint="GEOG001", colors="#959595", background="outline")
+        for profile in ("fast", "resilient"):
+            with self.assertRaises(core.GenerationError):
+                generate(**case, profile=profile, max_version=5)
+            q = generate(**case, profile=profile)
+            self.assertEqual((q.version, q.error_correction), (6, "H"))
+            self.assertGreaterEqual(q.diagnostics.weakest_margin, 1)
+            self.assertEqual(q.imprint.text, ("GEOG001",))
+        self.assertEqual((q.mask, q.diagnostics.damaged_codewords), (6, 33))
+        self.assertEqual(q.diagnostics.weakest_margin, 5)
         with self.assertRaises(ValueError):
-            generate(*args, profile="invalid")
+            generate(**case, profile="invalid")
+
+    def test_reject_unverified_exports(self):
+        from dataclasses import replace
+        from imprintqr import GenerationError
+        q = generate("exact", "OK", scale=7, border=5)
+        self.assertEqual(q.image.width, (q.module_count + 10) * 7)
+        wrong = replace(q, data="different")
+        for export in (wrong.render, wrong.to_png, wrong.to_svg):
+            with self.assertRaises(GenerationError):
+                export()
+
+    def test_all_block_layouts(self):
+        from imprintqr.damage import layout
+        from qrcode import base, constants
+
+        for v in range(1, 41):
+            for level in "HQML":
+                cells, owners, count, budget = layout(v, level)
+                blocks = base.rs_blocks(v, getattr(constants, "ERROR_CORRECT_" + level))
+                self.assertEqual(len(cells) // 8, sum(b.total_count for b in blocks))
+                self.assertEqual(len(set(cells)), len(cells))
+                self.assertEqual(count, len(blocks))
+                self.assertEqual(budget, (blocks[0].total_count - blocks[0].data_count) // 2)
+                self.assertEqual([owners.count(i) for i in range(count)], [b.total_count for b in blocks])
 
     def test_options(self):
         qr = generate("1234567890", "A", encoding="auto")

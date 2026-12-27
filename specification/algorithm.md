@@ -1,4 +1,4 @@
-# ImprintQR algorithm • selection specification 0.4
+# ImprintQR algorithm • selection specification 0.5
 
 ## Inputs and layout
 
@@ -14,47 +14,17 @@ Rasterize each line from Tiny5 BDF advances and glyph offsets. One bitmap pixel 
 
 Paint only the original ink pixels in the specified colors. Preserve modules outside the clearing mask.
 
-## Selection
+## Selection and verification
 
-1. For versions v within the requested inclusive bounds (default 1 through 40), skip any side 17 + 4v smaller than the padded block in either dimension. Reject blocks exceeding 177 modules.
-2. At each version try H, Q, M, L in order. Skip levels below the requested minimum and levels lacking capacity for the payload.
-3. For each mask from 0 to 7, encode at that exact version and level. Center the block on the symbol, apply the overlay, then add a four-module white quiet zone.
-4. Require exact recovery of the payload from the composited rendering. Continue on failure. At the first version and level with a passing mask, apply the selected profile below. Never return an unverified fallback.
-5. Return pixels or image plus version, correction level, mask and unpadded module count. Report failure if no candidate succeeds.
+1. Respect the inclusive version limits (1–40 by default). Skip grids smaller than the padded imprint. Try H, Q, M, L down to the requested minimum, skipping levels without payload capacity.
+2. Encode masks 0–7 at the current level. Center the overlay without altering its text, color, spacing or background. A module is dark if 299R + 587G + 114B < 128000.
+3. Traverse the source grid in transmission order, alternating upward and downward two-column stripes from the bottom right. Skip the vertical timing column, all reserved cells and trailing remainder bits. Each eight transmitted bits form one codeword. Charge a changed codeword once to its original Reed–Solomon block. Interleave data bytes in rounds with short blocks skipping the last partial round. Restart at block zero for parity.
+4. For each block subtract the count of changed words from half its parity length rounded down. Reject imprinted candidates if any block has less than one word left. This models thresholded damage and cannot detect changes to reserved patterns.
+5. Fast takes the first verified eligible mask. Resilient (the library default) tries eligible masks in descending order of minimum remaining margin, then ascending total changed words, then ascending mask. Ordinary codes have no structural preference.
+6. Require exact text at the requested scale and border. For imprints also check 3, 4, 5, 6, 8, 10, 12 and 16 pixels per module with a four-module quiet zone. Python uses ZXing-C++ in QR mode. JavaScript uses jsQR without inversion. Stop on the first verified match.
+7. If a level has no eligible verified result but does have a clean read at the original reference scale (16 in Python, 4 in JS), use it as the recovery baseline. Advance to larger versions without lowering correction below that baseline. Stop after three additional versions or at the caller's maximum, whichever comes first. Continue normal capacity search until the baseline is found. Reject the request if verification fails within these limits.
 
-## Validation profiles
-
-Both engines support both profiles. Both libraries default to resilient. Studio starts in fast mode. The clean check uses jsQR without inversion at four pixels per module in JavaScript and ZXing-C++ at 16 in Python.
-
-**Fast.** Return the first passing mask in ascending order.
-
-**Resilient.** Collect all clean passes at the first viable version and correction level. Return a sole survivor immediately. Otherwise, the score is the sum of the following weights for exact payload recovery. Generate each sample independently with a four-module white margin.
-
-Python resizes the 16-pixel raster with Lanczos, rotates with bilinear interpolation on white, then applies Pillow Gaussian blur. JavaScript rasterizes directly at the target size, rotates bilinearly about the center on white, then applies separable normalized Gaussian weights exp(-d²/(2 sigma²)) with radius ceil(3 sigma) and white boundaries. Its intermediate channels are clamped to bytes. These rendering and decoder differences can change the winning mask.
-
-| Pixels/module | Rotation (degrees) | Blur radius (pixels) | Weight |
-|---:|---:|---:|---:|
-|5|0.25|0.30|1|
-|4|-0.40|0.45|2|
-|3|0.65|0.60|3|
-|2|-0.35|0.20|4|
-|2|0.70|0.50|5|
-|2|-0.80|0.70|6|
-
-Maximize score (0–21), then minimize post-overlay penalty, then mask number. Exclude the quiet zone. A module is dark if 299R + 587G + 114B < 128000. Add the following penalties.
-
-- Each row or column run of length k ≥ 5 contributes k − 2.
-- Each uniform 2×2 contributes 3.
-- Each overlapping row or column match of 10111010000 or 00001011101 contributes 40 (dark = 1).
-- Add 10 times floor(abs(percent dark − 50) / 5).
-
-Evaluate in ascending (penalty, mask) order and test weights from 6 down to 1. With weight w next, the maximum reachable score is current score + w(w+1)/2. Stop that candidate if this bound is at most the incumbent score, because the incumbent wins ties. A score of 21 ends the search.
-
-Run `node experiments/ranking.mjs` after building to compare optimized and exhaustive JavaScript selection on six cases. The Python profile test also checks exhaustive selection. These checks establish search equivalence on the fixtures only.
-
-## Limits
-
-At most 1,280 clean candidates and 48 extra degraded samples are tested per search. No protected-region exclusion is applied inside the centered block. Passing a software decoder does not guarantee readability after printing, compression, glare or camera motion. A successful decode also says nothing about legibility of low-contrast lettering.
+Export checks re-read the serialized PNG or reconstruct the generated SVG paths at native resolution. A failed size override raises an error without changing the grid. Regenerate at the intended size to search again. Only the native reader runs in each library. Agreement on development fixtures does not guarantee identical choices for arbitrary input or readability after external resizing, printing, glare or motion.
 
 ## Encoding policy
 
@@ -64,4 +34,4 @@ Both libraries default to a single UTF-8 byte segment without an ECI header. Thi
 
 Use `data` for the encoded string and `imprint` for the optional visible design. Broadcast a single color across all lines. The defaults are black (#000000), a single white box, 16 pixels per module and a four-module border. See the [API examples](../README.md#shared-options).
 
-For ordinary symbols skip overlay composition. Count attempts at clean validation. Store editable settings per the [design format](design.md). Selection may differ because each engine validates and ranks with its own decoder.
+For ordinary symbols skip overlay composition. Count candidate matrices as attempts. Store editable settings per the [design format](design.md). Selection may differ because each engine validates and ranks with its own decoder.

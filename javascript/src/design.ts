@@ -107,6 +107,42 @@ export function svg(p: Uint8ClampedArray, n: number, scale: number, border: numb
   );
 }
 
+export function readPng(a: Uint8Array, found: Uint8Array[] = []) {
+  if (!signature.every((b, i) => a[i] === b)) throw new Error("Missing PNG signature");
+  const view = new DataView(a.buffer, a.byteOffset, a.byteLength);
+  const chunks: Uint8Array[] = [];
+  let size = 0,
+    ended = false,
+    seenText = false;
+  for (let i = 8; i + 12 <= a.length;) {
+    const end = i + 8 + view.getUint32(i);
+    if (end + 4 > a.length || crc(a.subarray(i + 4, end)) !== view.getUint32(end))
+      throw new Error("Corrupt PNG");
+    const type = decoder.decode(a.subarray(i + 4, i + 8));
+    if (type === "IHDR" && i === 8 && end === i + 21) {
+      size = view.getUint32(i + 8);
+      if (
+        !size ||
+        size > 8192 ||
+        size !== view.getUint32(i + 12) ||
+        ![8, 2, 0, 0, 0].every((v, k) => a[i + 16 + k] === v)
+      )
+        throw new Error("Unsupported PNG dimensions or format");
+    } else if (type === "iTXt" && !seenText && !chunks.length && size) {
+      seenText = true;
+      if (prefix.every((b, k) => a[i + 8 + k] === b)) found.push(a.subarray(i + 8 + prefix.length, end));
+    } else if (type === "IDAT" && size && chunks.length < 4093) {
+      chunks.push(a.subarray(i + 8, end));
+    } else if (type === "IEND" && end === i + 8 && end + 4 === a.length && chunks.length) {
+      ended = true;
+      break;
+    } else throw new Error("Unsupported PNG structure");
+    i = end + 4;
+  }
+  if (!ended) throw new Error("Incomplete PNG");
+  return { chunks, size };
+}
+
 // Only read ImprintQR settings. Never inject or execute SVG markup.
 export async function settings(file: Blob | Uint8Array, allowUnverified: boolean) {
   if ((file instanceof Uint8Array ? file.length : file.size) > 16777216)
@@ -115,37 +151,7 @@ export async function settings(file: Blob | Uint8Array, allowUnverified: boolean
   let artwork: () => ReturnType<typeof svgPixels> | ReturnType<typeof pngPixels>;
   const found: Uint8Array[] = [];
   if (signature.every((b, i) => a[i] === b)) {
-    const view = new DataView(a.buffer, a.byteOffset, a.byteLength);
-    const chunks: Uint8Array[] = [];
-    let size = 0,
-      ended = false,
-      seenText = false;
-    for (let i = 8; i + 12 <= a.length;) {
-      const end = i + 8 + view.getUint32(i);
-      if (end + 4 > a.length || crc(a.subarray(i + 4, end)) !== view.getUint32(end))
-        throw new Error("Corrupt PNG");
-      const type = decoder.decode(a.subarray(i + 4, i + 8));
-      if (type === "IHDR" && i === 8 && end === i + 21) {
-        size = view.getUint32(i + 8);
-        if (
-          !size ||
-          size > 8192 ||
-          size !== view.getUint32(i + 12) ||
-          ![8, 2, 0, 0, 0].every((v, k) => a[i + 16 + k] === v)
-        )
-          throw new Error("Unsupported PNG dimensions or format");
-      } else if (type === "iTXt" && !seenText && !chunks.length && size) {
-        seenText = true;
-        if (prefix.every((b, k) => a[i + 8 + k] === b)) found.push(a.subarray(i + 8 + prefix.length, end));
-      } else if (type === "IDAT" && size && chunks.length < 4093) {
-        chunks.push(a.subarray(i + 8, end));
-      } else if (type === "IEND" && end === i + 8 && end + 4 === a.length && chunks.length) {
-        ended = true;
-        break;
-      } else throw new Error("Unsupported PNG structure");
-      i = end + 4;
-    }
-    if (!ended) throw new Error("Incomplete PNG");
+    const {chunks, size} = readPng(a, found);
     artwork = () => pngPixels(chunks, size);
   } else {
     const xml = decoder.decode(a);
@@ -180,3 +186,4 @@ export async function settings(file: Blob | Uint8Array, allowUnverified: boolean
   if (!decoded && !allowUnverified) throw new UnverifiedDesignError(s.data);
   return s;
 }
+

@@ -1,8 +1,9 @@
-import { DestinationMismatchError, UnverifiedDesignError } from "./verify.js";
+import { pngPixels, svgPixels, DestinationMismatchError, UnverifiedDesignError } from "./verify.js";
 export { DestinationMismatchError, UnverifiedDesignError };
-import { png, svg, settings, dimensions, type RenderOptions } from "./design.js";
+import { png, svg, readPng, settings, dimensions, type RenderOptions } from "./design.js";
 export type { RenderOptions } from "./design.js";
-import { penalty, profiles, sample } from "./ranking.js";
+import { damage } from "./damage.js";
+import jsQR from "jsqr";
 export type Profile = "fast" | "resilient";
 import type QRCodeTypes from "qrcode";
 
@@ -17,6 +18,8 @@ export interface GenerationProgress {
   attempts: number;
 }
 interface Candidate {
+  weakestMargin: number;
+  damagedCodewords: number;
   pixels: Uint8ClampedArray;
   moduleCount: number;
   version: number;
@@ -226,6 +229,17 @@ function decoderImage(modulePixels: Uint8ClampedArray, moduleCount: number, scal
   return { data: output, width: dimension, height: dimension };
 }
 
+function reads(image: ReturnType<typeof decoderImage>, text: string) {
+  return jsQR(image.data, image.width, image.height, { inversionAttempts: "dontInvert" })?.data === text;
+}
+
+function checkedImage(pixels: Uint8ClampedArray, n: number, data: string, scale: number, border: number) {
+  dimensions(n, scale, border);
+  const image = decoderImage(pixels, n, scale, border);
+  if (!reads(image, data)) throw new ImprintError("Cannot verify the requested output size", "GENERATION");
+  return image;
+}
+
 const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 export type Color = string | [number, number, number];
@@ -239,6 +253,8 @@ export interface TextImprint {
 }
 export type Imprint = TextImprint;
 export interface GenerateOptions {
+  scale?: number;
+  border?: number;
   data: string;
   imprint?: string | string[] | Imprint | null;
   colors?: Color | Color[];
@@ -303,7 +319,7 @@ function normalize({ imprint, colors, background }: GenerateOptions) {
 }
 
 export class QRResult {
-  readonly algorithmVersion = "0.4";
+  readonly algorithmVersion = "0.5";
   readonly #pixels: Uint8ClampedArray;
   readonly version: number;
   readonly errorCorrection: string;
@@ -319,7 +335,7 @@ export class QRResult {
     readonly minVersion: number,
     readonly maxVersion: number,
     readonly minErrorCorrection: "H" | "Q" | "M" | "L",
-    readonly diagnostics: Readonly<{ validMasks: number; resilienceScore: number | null }>,
+    readonly diagnostics: Readonly<{ validMasks: number; resilienceScore: number | null; weakestMargin: number | null; damagedCodewords: number }>,
     readonly scale = 16,
     readonly border = 4,
   ) {
@@ -355,7 +371,7 @@ export class QRResult {
         colors: this.imprint.colors,
         background: this.imprint.background,
       });
-    return run({ ...base, ...changes }, this.scale, this.border);
+    return generate({ ...base, scale: this.scale, border: this.border, ...changes });
   }
   private renderArgs({ scale = this.scale, border = this.border, metadata = true }: RenderOptions) {
     const json = metadata
@@ -370,11 +386,20 @@ export class QRResult {
       : "";
     return [this.#pixels, this.moduleCount, scale, border, json] as const;
   }
-  toPNG(options: RenderOptions = {}) {
-    return png(...this.renderArgs(options));
+  private verifyExport({rgba, side}: ReturnType<typeof svgPixels>) {
+    if (!reads({data: rgba, width: side, height: side}, this.data))
+      throw new ImprintError("Cannot verify the exported destination", "GENERATION");
+  }
+  async toPNG(options: RenderOptions = {}) {
+    const bytes = await png(...this.renderArgs(options));
+    const {chunks, size} = readPng(bytes);
+    this.verifyExport(await pngPixels(chunks, size, true));
+    return bytes;
   }
   toSVG(options: RenderOptions = {}) {
-    return svg(...this.renderArgs(options));
+    const xml = svg(...this.renderArgs(options));
+    this.verifyExport(svgPixels(xml, true));
+    return xml;
   }
 }
 
@@ -387,7 +412,8 @@ export async function load(file: Blob | Uint8Array, options: {allowUnverified?:b
 }
 
 export async function generate(options: GenerateOptions) {
-  return run(options, 16, 4);
+  const { scale = 16, border = 4, ...design } = options;
+  return run(design, scale, border);
 }
 
 async function run(options: GenerateOptions, scale: number, border: number) {
@@ -439,7 +465,7 @@ async function run(options: GenerateOptions, scale: number, border: number) {
       minVersion,
       maxVersion,
       minErrorCorrection,
-      Object.freeze({ validMasks, resilienceScore }),
+      Object.freeze({ validMasks, resilienceScore, weakestMargin: imprint ? q.weakestMargin : null, damagedCodewords: q.damagedCodewords }),
       scale,
       border,
     );
@@ -450,10 +476,9 @@ async function run(options: GenerateOptions, scale: number, border: number) {
     throw new ImprintError("Data contains an unpaired Unicode surrogate");
   if (onProgress !== undefined && typeof onProgress !== "function")
     throw new ImprintError("onProgress must be a function");
-  const [font, { default: QRCode }, { default: jsQR }] = await Promise.all([
+  const [font, { default: QRCode }] = await Promise.all([
     loadTiny5(),
     import("qrcode"),
-    import("jsqr"),
   ]);
   if (encoding !== "auto" && encoding !== "byte") throw new ImprintError("Invalid encoding");
   if (new TextEncoder().encode(payloadText).length > (encoding === "byte" ? 2953 : 7089))
@@ -477,9 +502,17 @@ async function run(options: GenerateOptions, scale: number, border: number) {
     throw new ImprintError("Imprint exceeds QR dimensions", "CAPACITY_EXCEEDED");
   let attempts = 0;
   const minimumVersion = Math.max(minVersion, Math.ceil((Math.max(overlay.width, overlay.height) - 17) / 4));
-  for (let version = minimumVersion; version <= maxVersion; version++)
-    for (const errorCorrection of ERROR_LEVELS.slice(0, ERROR_LEVELS.indexOf(minErrorCorrection) + 1)) {
-      const valid: Candidate[] = [];
+  let floor = ERROR_LEVELS.indexOf(minErrorCorrection);
+  let anchor: number | undefined;
+  const verified = (q: Candidate) => {
+    dimensions(q.moduleCount, scale, border);
+    if (!reads(decoderImage(q.pixels, q.moduleCount, scale, border), payloadText)) return false;
+    return !imprint || [4, 16, 3, 5, 6, 8, 10, 12].every(s =>
+      (s === scale && border === 4) || reads(decoderImage(q.pixels, q.moduleCount, s), payloadText));
+  };
+  for (let version = minimumVersion; version <= maxVersion && (anchor === undefined || version <= anchor + 3); version++)
+    for (const errorCorrection of ERROR_LEVELS.slice(0, floor + 1)) {
+      const candidates: Candidate[] = [];
       for (let mask = 0; mask < 8; mask++) {
         let qr: QRCodeTypes.QRCode;
         try {
@@ -502,47 +535,27 @@ async function run(options: GenerateOptions, scale: number, border: number) {
         if (!pixels) continue;
         attempts++;
         onProgress?.({ version, errorCorrection, attempts });
-        const validation = decoderImage(pixels, qr.modules.size);
-        const decoded = jsQR(validation.data, validation.width, validation.height, {
-          inversionAttempts: "dontInvert",
-        });
-        if (decoded?.data === payloadText) {
-          const result = { pixels, moduleCount: qr.modules.size, version, errorCorrection, mask, attempts };
-          if (profile === "fast") return finish(result);
-          valid.push(result);
-        }
+        const metrics = imprint ? damage(qr, pixels) : { weakestMargin: 1, damagedCodewords: 0 };
+        const q = { pixels, moduleCount: qr.modules.size, version, errorCorrection, mask, attempts, ...metrics };
+        if (profile === "fast" && q.weakestMargin >= 1 && verified(q)) return finish(q);
+        candidates.push(q);
         if (attempts % 4 === 0) await nextFrame();
       }
-      if (!valid.length) continue;
-      if (valid.length === 1) return finish({ ...valid[0], attempts });
-      // Earlier candidates win tied scores, so an upper bound equal to best can stop.
-      const ordered = valid
-        .map((q) => ({ q, cost: penalty(q.pixels, q.moduleCount) }))
-        .sort((a, b) => a.cost - b.cost || a.q.mask - b.q.mask);
-      let best = -1,
-        winner = ordered[0].q;
-      for (const { q } of ordered) {
-        let score = 0;
-        for (let i = profiles.length - 1; i >= 0; i--) {
-          if (score + ((i + 1) * (i + 2)) / 2 <= best) break;
-          const [scale, sigma, angle] = profiles[i];
-          const image = decoderImage(q.pixels, q.moduleCount, scale);
-          const data = sample(image.data, image.width, sigma, angle);
-          if (
-            jsQR(data, image.width, image.height, { inversionAttempts: "dontInvert" })?.data === payloadText
-          )
-            score += i + 1;
-          await nextFrame();
+      if (profile === "resilient") {
+        candidates.sort((a,b) => b.weakestMargin - a.weakestMargin ||
+          a.damagedCodewords - b.damagedCodewords || a.mask - b.mask);
+        for (const q of candidates) {
+          if (q.weakestMargin >= 1 && verified(q)) return finish({...q, attempts});
         }
-        if (score > best) {
-          best = score;
-          winner = q;
-        }
-        if (best === 21) break;
       }
-      return finish({ ...winner, attempts }, valid.length, best);
+      // Anchor at the original clean level before trying larger grids.
+      if (anchor === undefined && candidates.some(q => reads(decoderImage(q.pixels, q.moduleCount), payloadText))) {
+        anchor = version;
+        floor = ERROR_LEVELS.indexOf(errorCorrection);
+        break;
+      }
     }
-  throw new ImprintError("No decodable QR within constraints", attempts ? "GENERATION" : "CAPACITY_EXCEEDED");
+  throw new ImprintError("No verified candidate within the size and correction limits", attempts ? "GENERATION" : "CAPACITY_EXCEEDED");
 }
 
 export function drawResult(
@@ -554,7 +567,7 @@ export function drawResult(
   if (!Number.isInteger(scale) || scale < 1 || !Number.isInteger(border) || border < 4)
     throw new Error("Invalid scale or border");
   dimensions(result.moduleCount, scale, border);
-  const image = decoderImage(result.pixels, result.moduleCount, scale, border);
+  const image = checkedImage(result.pixels, result.moduleCount, result.data, scale, border);
   canvas.width = image.width;
   canvas.height = image.height;
   const context = canvas.getContext("2d");
@@ -634,7 +647,7 @@ async function renderBrowser(format: "toCanvas" | "toDataURL", args: BrowserArgs
     )
       throw new Error("Unsupported with lettering: " + key);
   const target = canvas ?? document.createElement("canvas");
-  drawResult(target, await generate({ ...generation, data }), scale, margin);
+  drawResult(target, await run({ ...generation, data }, scale, margin), scale, margin);
   target.style.width = target.width + "px";
   target.style.height = target.height + "px";
   return format === "toCanvas" ? target : target.toDataURL("image/png");
@@ -649,3 +662,4 @@ export function toDataURL(...args: BrowserArgs): Promise<string> {
 }
 
 export default { generate, load, fontVersion, DestinationMismatchError, UnverifiedDesignError, drawResult, toCanvas, toDataURL };
+

@@ -18,7 +18,7 @@ for (const profile of ["fast","resilient"]) for (const options of cases) {
 }
 const options = {data:"https://example.com/café/東京", imprint:"CAFE", colors:"#0054a4", background:"lines"};
 const byte = await generate(options);
-assert.equal(byte.version,4);
+assert.equal(byte.version,5);
 assert.deepEqual(byte, await generate({...options,encoding:"byte",profile:"resilient"}));
 for (const invalid of [{data:""}, {colors:[]}, {encoding:"invalid"}, {profile:"invalid"}])
   await assert.rejects(generate({...options,...invalid}));
@@ -32,3 +32,22 @@ for (const {data,version,ec,mask,rows} of JSON.parse(readFileSync("test-vectors/
   assert.equal(modules.size,rows.length);
   assert.equal(modules.data.join(""),rows.join(""));
 }
+
+const fragile = {
+  data:"https://development.example.org/go/58ET3VL5",
+  imprint:"GEOG001", colors:"#959595", background:"outline",
+};
+for (const profile of ["fast","resilient"]) {
+  await assert.rejects(generate({...fragile,profile,maxVersion:5}), {code:"GENERATION"});
+  const q = await generate({...fragile,profile});
+  assert.deepEqual([q.version,q.errorCorrection,q.imprint.text],[6,"H",["GEOG001"]]);
+  assert(q.diagnostics.weakestMargin >= 1);
+  if (profile === "resilient")
+    assert.deepEqual([q.mask,q.diagnostics.weakestMargin,q.diagnostics.damagedCodewords],[6,5,33]);
+}
+const sized = await generate({...fragile,scale:7,border:5});
+assert.equal(sized.scale,7);
+assert.equal(sized.border,5);
+assert.equal((await sized.regenerate({scale:8})).scale,8);
+await assert.rejects(sized.toPNG({scale:0}));
+assert.throws(()=>sized.toSVG({border:3}));

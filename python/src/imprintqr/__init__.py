@@ -50,7 +50,4 @@ def make(data=None, *, imprint=None, **options):
     }
     if unsupported:
         raise TypeError(f"Unsupported with lettering: {', '.join(sorted(unsupported))}")
-    result = generate(data, imprint, **options)
-    if (scale, border) == (result.scale, result.border) and type(scale) is type(border) is int:
-        return result.image
-    return result.render(scale=scale, border=border)
+    return generate(data, imprint, scale=scale, border=border, **options).image

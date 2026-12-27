@@ -176,7 +176,7 @@ export default function Home() {
           </h1>
         </div>
         <p>
-          Build a compact, validated QR code with exact Tiny5 lettering. Every candidate is decoded before you
+          Build a compact, validated QR code with exact Tiny5 lettering. Each result is decoded before you
           see it—your URL and text never leave this page.
         </p>
       </section>
@@ -362,7 +362,7 @@ export default function Home() {
               />{" "}
               Resilient mode
               <small style={{ display: "block" }}>
-                Compare readable masks under simulated blur and rotation. Takes longer.
+                Prefer masks that leave more error correction available behind the lettering.
               </small>
             </label>
             <button className="generate" type="submit" disabled={busy}>
