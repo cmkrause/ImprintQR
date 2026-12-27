@@ -35,7 +35,7 @@ The build emits a typed ES module and a standalone browser script. Copy `javascr
 </script>
 ```
 
-Studio imports the local workspace package. The build embeds the same Tiny5 bitmap used by Python. Generated files stay out of Git. To deploy, select GitHub Actions as the Pages source and manually run **Deploy Studio** on main.
+Studio imports the local workspace package. The build embeds the same Tiny5 bitmap used by Python. The checked-in compact font is verified against its [pinned source](assets/fonts/Tiny5/SOURCE.md) at build time. See the [font comparison](experiments/font-review.md). To deploy, select GitHub Actions as the Pages source and manually run **Deploy Studio** on main.
 
 ## Compatibility helpers
 
@@ -75,7 +75,7 @@ Lettered calls support `colors`, `background`, `profile` and `encoding`. JavaScr
 - [Shared cases](test-vectors/cases.json) drive both test suites. After installation and build, run `npm test` and `python -m unittest discover -s python/tests`.
 - [Python](python/src/imprintqr), [TypeScript](javascript/src) and [Studio](website) contain the implementations.
 
-Inspired by [Aaron Parecki’s Vanity-QRCODE project](https://aaronparecki.com/2015/10/05/12/fun-with-qr-codes). [Tiny5](https://github.com/Gissio/font_Tiny5) is bundled under the [SIL Open Font License](python/src/imprintqr/Tiny5-OFL.txt). Project licensing and third-party distribution review are pending.
+Inspired by [Aaron Parecki’s Vanity-QRCODE project](https://aaronparecki.com/2015/10/05/12/fun-with-qr-codes). [Tiny5](https://github.com/Gissio/font_Tiny5) is bundled under the [SIL Open Font License](assets/fonts/Tiny5/OFL.txt). Project licensing and third-party distribution review are pending.
 
 See the [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.md).
 

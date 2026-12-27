@@ -2,7 +2,10 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const assets = "python/src/imprintqr/";
-writeFileSync("javascript/src/font.ts", "export default " + JSON.stringify(readFileSync(assets+"Tiny5.bdf","utf8")));
+execFileSync(process.execPath, ["tools/font.mjs"], {stdio:"inherit"});
+const font=readFileSync(assets+"Tiny5.json","utf8");
+writeFileSync("javascript/src/font.ts",
+  "export const fontVersion = "+JSON.stringify(JSON.parse(font).version)+"; const data:string = "+JSON.stringify(font)+"; export default data;");
 const compile = (...args) => execFileSync(process.execPath, ["node_modules/typescript/bin/tsc","--target","es2022","--module","esnext","--moduleResolution","bundler","--strict","--skipLibCheck", ...args], {stdio:"inherit"});
 compile("--declaration","--emitDeclarationOnly","--outDir","javascript/dist","javascript/src/index.ts");
 const bundle = {entryPoints:["javascript/src/index.ts"], bundle:true, minify:true};

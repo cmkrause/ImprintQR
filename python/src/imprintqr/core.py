@@ -64,6 +64,10 @@ class GenerationError(RuntimeError):
 
 @dataclass(frozen=True)
 class TextImprint:
+    @property
+    def font_version(self):
+        return _font_version()
+
     text: str | list[str] | tuple[str, ...]
     colors: str | Sequence = "#000000"
     background: str = "block"
@@ -177,6 +181,7 @@ class QRResult:
             else dict(
                 type="text",
                 font="Tiny5",
+                fontVersion=self.imprint.font_version,
                 text=i.text,
                 colors=["#%02x%02x%02x" % c for c in i.colors],
                 background=i.background,
@@ -319,46 +324,22 @@ class _TextOverlay:
 
 
 @lru_cache(maxsize=1)
-def _load_tiny5_bdf() -> dict[str, _BDFGlyph]:
-    """Parse Tiny5's canonical BDF bitmap and Unicode character map."""
-    lines = Path(__file__).with_name("Tiny5.bdf").read_text(encoding="ascii").splitlines()
-    glyphs: dict[str, _BDFGlyph] = {}
-    encoding = -1
-    advance = 0
-    box = (0, 0, 0, 0)
-    bitmap_rows: list[str] = []
-    reading_bitmap = False
+def _font_version():
+    return json.loads(Path(__file__).with_name("Tiny5.json").read_bytes())["version"]
 
-    for line in lines:
-        if line.startswith("STARTCHAR "):
-            encoding = -1
-            advance = 0
-            box = (0, 0, 0, 0)
-            bitmap_rows = []
-            reading_bitmap = False
-        elif line.startswith("ENCODING "):
-            encoding = int(line.split()[1])
-        elif line.startswith("DWIDTH "):
-            advance = int(line.split()[1])
-        elif line.startswith("BBX "):
-            values = line.split()[1:5]
-            box = tuple(map(int, values))
-        elif line == "BITMAP":
-            reading_bitmap = True
-        elif line == "ENDCHAR":
-            width, height, x_offset, y_offset = box
-            rows = []
-            for hexadecimal in bitmap_rows:
-                bit_count = len(hexadecimal) * 4
-                value = int(hexadecimal, 16)
-                rows.append(tuple(bool(value & (1 << (bit_count - 1 - x))) for x in range(width)))
-            if encoding >= 0:
-                glyphs[chr(encoding)] = _BDFGlyph(
-                    width, height, x_offset, y_offset, advance, tuple(rows)
-                )
-            reading_bitmap = False
-        elif reading_bitmap:
-            bitmap_rows.append(line)
+
+# Tiny5 Project Authors, SIL OFL 1.1. See assets/fonts/Tiny5/SOURCE.md.
+@lru_cache(maxsize=1)
+def _load_tiny5_bdf() -> dict[str, _BDFGlyph]:
+    """Expand the packed BDF rows with the original advance and offsets."""
+    packed = json.loads(Path(__file__).with_name("Tiny5.json").read_bytes())
+    glyphs = {}
+    for code, advance, width, x, y, *bits in packed["glyphs"]:
+        rows = tuple(
+            tuple(bool(value & (1 << (width - 1 - column))) for column in range(width))
+            for value in bits
+        )
+        glyphs[chr(code)] = _BDFGlyph(width, len(rows), x, y, advance, rows)
     return glyphs
 
 

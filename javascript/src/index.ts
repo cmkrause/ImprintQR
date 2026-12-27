@@ -46,43 +46,21 @@ interface TextOverlay {
 const ERROR_LEVELS = ["H", "Q", "M", "L"] as const;
 let fontPromise: Promise<Map<string, Glyph>> | null = null;
 
-function parseBdf(source: string): Map<string, Glyph> {
-  const glyphs = new Map<string, Glyph>();
-  let encoding = -1,
-    advance = 0,
-    box = [0, 0, 0, 0],
-    bitmapRows: string[] = [];
-  let readingBitmap = false;
-  for (const rawLine of source.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (line.startsWith("STARTCHAR ")) {
-      encoding = -1;
-      advance = 0;
-      box = [0, 0, 0, 0];
-      bitmapRows = [];
-      readingBitmap = false;
-    } else if (line.startsWith("ENCODING ")) encoding = Number(line.split(/\s+/)[1]);
-    else if (line.startsWith("DWIDTH ")) advance = Number(line.split(/\s+/)[1]);
-    else if (line.startsWith("BBX ")) box = line.split(/\s+/).slice(1, 5).map(Number);
-    else if (line === "BITMAP") readingBitmap = true;
-    else if (line === "ENDCHAR") {
-      const [width, height, xOffset, yOffset] = box;
-      const rows = bitmapRows.map((hex) => {
-        const bitCount = hex.length * 4;
-        const value = BigInt(`0x${hex || "0"}`);
-        return Array.from({ length: width }, (_, x) => Boolean(value & (1n << BigInt(bitCount - 1 - x))));
-      });
-      if (encoding >= 0)
-        glyphs.set(String.fromCodePoint(encoding), { width, height, xOffset, yOffset, advance, rows });
-      readingBitmap = false;
-    } else if (readingBitmap && line) bitmapRows.push(line);
-  }
-  return glyphs;
-}
-
-import fontSource from "./font";
+// Tiny5 Project Authors, SIL OFL 1.1. See assets/fonts/Tiny5/SOURCE.md.
+import fontSource, {fontVersion} from "./font";
+export {fontVersion};
 function loadTiny5() {
-  return (fontPromise ??= Promise.resolve(parseBdf(fontSource)));
+  if (!fontPromise) {
+    const glyphs = new Map<string, Glyph>();
+    const packed: number[][] = JSON.parse(fontSource).glyphs;
+    for (const [code, advance, width, xOffset, yOffset, ...bits] of packed) {
+      const rows = bits.map(value =>
+        Array.from({length: width}, (_, x) => Boolean(value & (1 << (width-1-x)))));
+      glyphs.set(String.fromCodePoint(code), {width, height: rows.length, xOffset, yOffset, advance, rows});
+    }
+    fontPromise = Promise.resolve(glyphs);
+  }
+  return fontPromise;
 }
 
 function textBitmap(text: string, font: Map<string, Glyph>): Bitmap {
@@ -250,6 +228,7 @@ export type Color = string | [number, number, number];
 export interface TextImprint {
   type: "text";
   font?: "Tiny5";
+  fontVersion?: string;
   text: string | string[];
   colors?: Color | Color[];
   background?: BackgroundMode;
@@ -296,7 +275,7 @@ function normalize({ imprint, colors, background }: GenerateOptions) {
     if (
       imprint.type !== "text" ||
       (imprint.font !== undefined && imprint.font !== "Tiny5") ||
-      Object.keys(imprint).some((k) => !["type", "font", "text", "colors", "background"].includes(k))
+      Object.keys(imprint).some((k) => !["type", "font", "fontVersion", "text", "colors", "background"].includes(k))
     )
       throw new ImprintError("Unsupported imprint", "INVALID_IMPRINT");
     ({ colors, background } = imprint);
@@ -316,7 +295,7 @@ function normalize({ imprint, colors, background }: GenerateOptions) {
   if (palette.length !== text.length) throw new ImprintError("Supply one color per line", "INVALID_IMPRINT");
   if (background === undefined) background = "block";
   if (!["block", "lines", "outline"].includes(background)) throw new ImprintError("Invalid background");
-  return { type: "text" as const, font: "Tiny5" as const, text, colors: palette, background };
+  return { type: "text" as const, font: "Tiny5" as const, fontVersion, text, colors: palette, background };
 }
 
 export class QRResult {

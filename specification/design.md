@@ -17,6 +17,7 @@ Example settings
   "imprint": {
     "type": "text",
     "font": "Tiny5",
+    "fontVersion": "3.003",
     "text": ["MENU"],
     "colors": ["#0055aa"],
     "background": "outline"
@@ -32,3 +33,5 @@ Example settings
 ```
 
 Use null for an absent imprint. Imprint colors are normalized six-digit hexadecimal, one per line. The algorithm revision records the exporter’s selection rules. It never forces a historical implementation. Loading can fail when a decoder cannot validate the requested design under its original constraints.
+
+The optional fontVersion field records the Tiny5 revision used to create the export. Older files without it remain readable. Reopening always uses the currently bundled font.
