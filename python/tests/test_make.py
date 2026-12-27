@@ -16,8 +16,12 @@ class MakeTests(unittest.TestCase):
 
     def test_lettered(self):
         data = "https://example.com"
-        opts = dict(text=["HELLO", "WORLD"], colors=["#0054a4", "#f58220"],
-                    background="boxes", profile="fast")
+        opts = dict(
+            imprint=["HELLO", "WORLD"],
+            colors=["#0054a4", "#f58220"],
+            background="lines",
+            profile="fast",
+        )
         image = qr.make(data, box_size=8, border=6, **opts)
         expected = qr.generate(data, **opts).render(8, 6)
         self.assertEqual(image.size, expected.size)
@@ -27,6 +31,6 @@ class MakeTests(unittest.TestCase):
     def test_errors(self):
         for key in ("version", "mask_pattern", "error_correction", "unknown"):
             with self.assertRaisesRegex(TypeError, key):
-                qr.make("data", text="A", **{key: 1})
+                qr.make("data", imprint="A", **{key: 1})
         with self.assertRaises(ValueError):
-            qr.make("data", text="A", border=3)
+            qr.make("data", imprint="A", border=3)

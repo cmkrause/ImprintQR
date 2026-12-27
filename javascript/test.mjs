@@ -16,10 +16,10 @@ for (const profile of ["fast","resilient"]) for (const options of cases) {
   assert.equal(jsQR(rgba,side,side)?.data,url);
   console.log(mode,version,errorCorrection,mask);
 }
-const options = {data:"https://example.com/café/東京", text:"CAFE", colors:"#0054a4", background:"boxes"};
+const options = {data:"https://example.com/café/東京", imprint:"CAFE", colors:"#0054a4", background:"lines"};
 const byte = await generate(options);
 assert.equal(byte.version,4);
 assert.deepEqual(byte, await generate({...options,encoding:"byte",profile:"resilient"}));
 for (const invalid of [{data:""}, {colors:[]}, {encoding:"invalid"}, {profile:"invalid"}])
   await assert.rejects(generate({...options,...invalid}));
-await generate({data:"1234567890",text:"A",encoding:"auto"});
+await generate({data:"1234567890",imprint:"A",encoding:"auto"});

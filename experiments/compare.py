@@ -17,8 +17,8 @@ with sync_playwright() as pw:
     for c, versions in zip(cases, [[3,4],[6],[5,6]], strict=True):
         url = c["data"]
         overlay = core._make_text_overlay(
-            [core._text_bitmap(t) for t in c["text"]],
-            core._normalize_colors(c["colors"], len(c["text"])), c["background"])
+            [core._text_bitmap(t) for t in c["imprint"]],
+            core._normalize_colors(c["colors"], len(c["imprint"])), {"block":"box","lines":"boxes","outline":"outline"}[c["background"]])
         rows = page.evaluate("args=>probe(...args)", [c, versions])
         for v in versions:
             masks = [[] for _ in range(8)]

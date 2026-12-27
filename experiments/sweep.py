@@ -29,7 +29,7 @@ with sync_playwright() as pw, open("experiments/results.csv","w") as out:
     for i,(mode,label,color,length) in enumerate(cases):
         url="https://example.com/"+("abcd"*(length//4))
         lines=label.split("|")
-        case=dict(data=url,background=mode,text=lines,colors=[color]*len(lines))
+        case=dict(data=url,background={"box":"block","boxes":"lines","outline":"outline"}[mode],imprint=lines,colors=[color]*len(lines))
         total,best,score,fast,v,ec,m,a,b=page.evaluate("args=>benchmark(...args)",[case,core._RESILIENCE_PROFILES,True])
         writer.writerow([mode,label,color,length,v,ec,m,best,round(fast),round(total),scans(a,17+4*v,url),scans(b,17+4*v,url)])
         out.flush()

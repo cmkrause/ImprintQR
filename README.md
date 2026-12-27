@@ -11,12 +11,12 @@ From the repository root, run `python -m pip install ./python` in a virtual envi
 ```python
 from imprintqr import generate
 
-qr = generate(data="https://example.com", text="MENU", colors="#0054a4", background="outline")
+qr = generate(data="https://example.com", imprint="MENU", colors="#0054a4", background="outline")
 qr.save("menu.png")
 print(qr.version, qr.error_correction, qr.mask)
 ```
 
-For multiple lines, pass a list of strings and either one color or a matching list of colors. The default background is `box`.
+For multiple lines, pass a list of strings and either one color or a matching list of colors. The default background is `block`.
 
 ## JavaScript and Studio
 
@@ -29,7 +29,7 @@ The build emits a typed ES module and a standalone browser script. Copy `javascr
 <script src="./imprintqr.min.js"></script>
 <script type="module">
   const qr = await ImprintQR.generate({
-    data: "https://example.com", text: "MENU", colors: "#0054a4", background: "outline"
+    data: "https://example.com", imprint: "MENU", colors: "#0054a4", background: "outline"
   });
   ImprintQR.drawResult(document.querySelector("#code"), qr);
 </script>
@@ -39,17 +39,17 @@ Studio imports the local workspace package. The build embeds the same Tiny5 bitm
 
 ## Compatibility helpers
 
-For common Python `qrcode.make` calls, change the import and keep the call. Add `text` to opt into lettering.
+For common Python `qrcode.make` calls, change the import and keep the call. Add `imprint` to opt into lettering.
 
 ```python
 import imprintqr as qrcode
 
 qrcode.make("https://example.com").save("plain.png")
-qrcode.make("https://example.com", text="MENU", colors="#0054a4",
+qrcode.make("https://example.com", imprint="MENU", colors="#0054a4",
             box_size=8, border=4).save("menu.png")
 ```
 
-With omitted text or `text=None`, Python delegates to `qrcode.make` and returns its usual image wrapper. Lettered calls return a Pillow image, which supports `save()` directly. Use `generate()` for selection metadata.
+With omitted imprint or `imprint=None`, Python delegates to `qrcode.make` and returns its usual image wrapper. Lettered calls return a Pillow image, which supports `save()` directly. Use `generate()` for selection metadata.
 
 For browser code using the Promise API, change the default import. Both functions also work as named exports or on the standalone `ImprintQR` global.
 
@@ -59,7 +59,7 @@ import QRCode from "imprintqr";
 const canvas = document.querySelector("#code");
 await QRCode.toCanvas(canvas, "https://example.com");
 const png = await QRCode.toDataURL("https://example.com", {
-  text: "MENU", colors: "#0054a4", scale: 8, margin: 4
+  imprint: "MENU", colors: "#0054a4", scale: 8, margin: 4
 });
 ```
 
@@ -69,7 +69,7 @@ Lettered calls support `colors`, `background`, `profile` and `encoding`. JavaScr
 
 ## Development
 
-- To run browser compatibility checks after building, install Playwright with `python -m pip install playwright`, run `python -m playwright install chromium`, then `python javascript/browser_test.py`.
+- To run browser compatibility checks after building, install Playwright with `python -m pip install playwright`, run `python -m playwright install chromium`, then `python javascript/browser_test.py` and `python javascript/interop_test.py`.
 - [Specification](specification/algorithm.md) covers layout, candidate search and validation.
 - [Audit](specification/audit.md) explains why outputs can differ.
 - [Shared cases](test-vectors/cases.json) drive both test suites. After installation and build, run `npm test` and `python -m unittest discover -s python/tests`.
@@ -79,23 +79,56 @@ Inspired by [Aaron Parecki’s Vanity-QRCODE project](https://aaronparecki.com/2
 
 See the [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.md).
 
+## Editable designs
+
+In Studio, choose **Open editable PNG or SVG** to regenerate a design. Review the destination, edit it and generate again. To export a plain image, clear **Include editable design information**. Native exports include the destination and settings by default. Anyone with the file can read them. Image optimizers and screenshots can remove this information.
+
+```python
+from imprintqr import generate, load, TextImprint
+
+menu = TextImprint(text="MENU", colors="#05A", background="outline")
+qr = generate("https://example.com", menu, min_error_correction="Q")
+qr.save("menu.svg", scale=12, border=5)
+copy = load("menu.svg").regenerate(data="https://example.org", imprint="ORDER")
+copy.save("order.png", metadata=False)
+```
+
+```javascript
+import { generate, load } from "imprintqr";
+
+const qr = await generate({
+  data: "https://example.com",
+  imprint: {type: "text", text: "MENU", colors: "#05A", background: "outline"},
+  minErrorCorrection: "Q"
+});
+const png = await qr.toPNG({scale: 12, border: 5});
+const restored = await load(png); // Uint8Array or browser File
+const order = await restored.regenerate({data: "https://example.org", imprint: "ORDER"});
+const svg = order.toSVG({metadata: false});
+```
+
+Use Python `to_png()` for bytes and `to_svg()` for a string. JavaScript PNG export needs CompressionStream. Native exports are the editable path. Canvas, raw Pillow images and compatibility helpers produce ordinary images. Only settings are stored. Regeneration can change the pattern. Retain the original for exact reprints. [Format and trust model](specification/design.md).
+
 ## Shared options
 
-Python accepts positional `data` and `text` followed by keyword-only options. JavaScript takes one options object and also accepts an optional `onProgress` callback. The [shared examples](test-vectors/cases.json) work directly with Python `generate(**case)` and JavaScript `await generate(options)`.
+Python takes positional `data` and `imprint`, then keyword-only options. JavaScript takes one object and optionally accepts `onProgress`. The [shared cases](test-vectors/cases.json) work with `generate(**case)` or `await generate(options)`.
 
-| Name | Meaning | Default |
-| --- | --- | --- |
-| data | Exact string the scanner should read | Required |
-| text | Visible lettering, one string or a list of lines | Required |
-| colors | One #RRGGBB value or one per line | #000000 |
-| background | White area behind lettering, either box, boxes or outline | box |
-| encoding | Single UTF-8 byte segment or encoder-specific auto segmentation | byte |
-| profile | Resilient compares masks under simulated degradation. Fast takes the first clean decode. | resilient |
+| Python | JavaScript | Meaning and default |
+|---|---|---|
+| data | data | Required nonblank payload string |
+| imprint | imprint | String, list of lines or structured text imprint. Omit for an ordinary QR |
+| colors | colors | #RGB, #RRGGBB or RGB triplet. One color for all lines or one per line. Defaults to black |
+| background | background | block (default), lines or outline |
+| min_version | minVersion | Smallest allowed version, default 1 |
+| max_version | maxVersion | Largest allowed version, default 40 |
+| min_error_correction | minErrorCorrection | L (default), M, Q or H |
+| profile | profile | resilient (default) compares masks under simulated degradation. fast returns the first clean decode |
+| encoding | encoding | byte (default) uses one UTF-8 segment. auto allows encoder-specific segmentation |
 
-Studio explicitly selects fast for previews. Enable **Resilient mode** to compare masks. The engines use different decoders and image filters, so a winning mask or version can differ. Auto encoding can reduce size for numeric inputs. See the [encoding policy](specification/algorithm.md#encoding-policy) and [attendance validation](experiments/phase1.md).
+Supply styling alongside a string or list, or inside the structured imprint. Mixing both forms is an error. When changing the number of lines in a saved design, supply matching colors. Studio requests fast previews by default. Scale defaults to 16 pixels per module and border to four modules. Use positive integer scales and borders of at least four. The export limit is 8192 pixels per side.
 
-Python `qr.render(scale=16, border=4)` and JavaScript `drawResult(canvas, qr, 16, 4)` use pixels per module and white border width in modules. The minimum border is four.
+Results include version, mask, error correction, module count, validation attempts and algorithm version. Python exposes an immutable RGB matrix and JavaScript returns a copy of the flat RGBA pixels. Diagnostics report passing masks at the selected level and a nullable resilience score. This score is a ranking heuristic, not a scan probability.
 
-## Migrating preview code
+### Preview migration
 
-Replace Python `url`, `font_color`, `text_background` and `box_size` with `data`, `colors`, `background` and `scale`. Move text to the second argument. Read normalized lines and RGB triples from `qr.text` and `qr.colors`. In JavaScript split each old line object into matching text and color arrays. For previous encoder behavior select `auto` explicitly and for the previous JavaScript search select `fast`. Earlier positional signatures are unsupported.
+Replace the old top-level `text` with `imprint`, `box` with `block` and `boxes` with `lines`. Read normalized text and colors through the result's imprint. Structured text objects keep the field `text`. Use hexadecimal or RGB colors instead of named colors. Both libraries now use native generation for unlettered designs when no imprint is supplied to `generate`.

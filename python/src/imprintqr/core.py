@@ -1,5 +1,11 @@
 """Generate QR symbols with independently readable lettering."""
+
 from __future__ import annotations
+
+import base64
+import json
+import re
+from PIL.PngImagePlugin import PngInfo
 
 from dataclasses import dataclass
 from functools import lru_cache
@@ -13,7 +19,6 @@ from qrcode.exceptions import DataOverflowError
 import segno
 import zxingcpp
 from PIL import Image, ImageColor, ImageFilter
-
 
 _EC_LEVELS = ("H", "Q", "M", "L")
 
@@ -30,56 +35,270 @@ _RESILIENCE_PROFILES = (
 )
 
 
+ALGORITHM_VERSION = "0.4"
+
+
+class InvalidOptionError(ValueError):
+    pass
+
+
+class InvalidImprintError(ValueError):
+    pass
+
+
+class UnsupportedGlyphError(InvalidImprintError):
+    pass
+
+
+class ConstraintError(ValueError):
+    pass
+
+
+class CapacityError(ValueError):
+    pass
+
+
+class GenerationError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class TextImprint:
+    text: str | list[str] | tuple[str, ...]
+    colors: str | Sequence = "#000000"
+    background: str = "block"
+
+    def __post_init__(self):
+        if self.background not in ("block", "lines", "outline"):
+            raise InvalidOptionError("Invalid imprint background")
+        try:
+            lines = _normalize_lines(list(self.text) if isinstance(self.text, tuple) else self.text)
+            if len(lines) > 177 or any(len(line) > 177 for line in lines):
+                raise InvalidImprintError("Imprint exceeds QR dimensions")
+            colors = _normalize_colors(self.colors, len(lines))
+        except ValueError as exc:
+            raise InvalidImprintError(str(exc)) from exc
+        object.__setattr__(self, "text", lines)
+        object.__setattr__(self, "colors", colors)
+
+
+Imprint = TextImprint
+
+
+def _size(scale, border, n=177):
+    if (
+        type(scale) != int
+        or type(border) != int
+        or scale < 1
+        or border < 4
+        or (n + 2 * border) * scale > 8192
+    ):
+        raise InvalidOptionError(
+            "Use integer scale >= 1, border >= 4 and at most 8192 pixels per side"
+        )
+
+
+@dataclass(frozen=True)
+class Diagnostics:
+    valid_masks: int
+    resilience_score: int | None
+
+
 @dataclass(frozen=True)
 class QRResult:
-    """A validated QR result plus useful generation metadata."""
-
-    image: Image.Image
+    matrix: tuple
     data: str
-    text: tuple[str, ...]
-    colors: tuple[tuple[int, int, int], ...]
-    background: str
+    imprint: Imprint | None
     version: int
     error_correction: str
     mask: int
-    module_count: int
-    scale: int
-    border: int
+    attempts: int
+    profile: str
+    encoding: str
+    min_version: int
+    max_version: int
+    min_error_correction: str
+    diagnostics: Diagnostics
+    scale: int = 16
+    border: int = 4
+    algorithm_version: str = ALGORITHM_VERSION
 
-    def save(self, path: str | Path, **kwargs) -> None:
-        """Save as PNG (or any format inferred by Pillow from ``path``)."""
-        self.image.save(path, **kwargs)
+    @property
+    def module_count(self):
+        return len(self.matrix)
+
+    @property
+    def image(self):
+        return self.render()
 
     def display(self):
-        """Display inline in Colab/Jupyter and return the display handle."""
         from IPython.display import display
 
         return display(self.image)
 
-    def render(self, scale: int = 16, border: int = 4) -> Image.Image:
-        """Return a crisp nearest-neighbor rendering at another module size."""
-        if type(scale) is not int or type(border) is not int or scale < 1 or border < 4:
-            raise ValueError("scale must be >= 1 and border must be >= 4")
-        inner = self.image.crop(
-            (
-                self.border * self.scale,
-                self.border * self.scale,
-                self.image.width - self.border * self.scale,
-                self.image.height - self.border * self.scale,
+    def render(self, scale=None, border=None):
+        scale = self.scale if scale is None else scale
+        border = self.border if border is None else border
+        _size(scale, border, self.module_count)
+        return _render(self.matrix, scale, border)
+
+    def regenerate(self, **changes):
+        options = {
+            k: getattr(self, k)
+            for k in (
+                "data",
+                "imprint",
+                "profile",
+                "encoding",
+                "min_version",
+                "max_version",
+                "min_error_correction",
             )
-        ).resize((self.module_count, self.module_count), Image.Resampling.NEAREST)
-        canvas = Image.new(
-            "RGB",
-            ((self.module_count + 2 * border) * scale,) * 2,
-            "white",
+        }
+        if (
+            self.imprint
+            and changes.get("imprint", self.imprint) is not None
+            and not isinstance(changes.get("imprint"), TextImprint)
+        ):
+            options.update(
+                imprint=self.imprint.text,
+                colors=list(self.imprint.colors),
+                background=self.imprint.background,
+            )
+        from dataclasses import replace
+
+        return replace(generate(**{**options, **changes}), scale=self.scale, border=self.border)
+
+    def _settings(self, scale, border):
+        i = self.imprint
+        imprint = (
+            None
+            if not i
+            else dict(
+                type="text",
+                font="Tiny5",
+                text=i.text,
+                colors=["#%02x%02x%02x" % c for c in i.colors],
+                background=i.background,
+            )
         )
-        canvas.paste(
-            inner.resize(
-                (self.module_count * scale,) * 2, Image.Resampling.NEAREST
+        return json.dumps(
+            dict(
+                format="imprintqr",
+                formatVersion=1,
+                algorithmVersion=self.algorithm_version,
+                data=self.data,
+                imprint=imprint,
+                profile=self.profile,
+                encoding=self.encoding,
+                minVersion=self.min_version,
+                maxVersion=self.max_version,
+                minErrorCorrection=self.min_error_correction,
+                scale=scale,
+                border=border,
             ),
-            (border * scale, border * scale),
+            separators=(",", ":"),
+            ensure_ascii=False,
         )
-        return canvas
+
+    def to_png(self, *, scale=None, border=None, metadata=True):
+        from io import BytesIO
+
+        out = BytesIO()
+        image = self.render(scale, border)
+        info = PngInfo()
+        if metadata:
+            info.add_itxt("ImprintQR", self._settings(scale or self.scale, border or self.border))
+        image.save(out, "PNG", pnginfo=info)
+        return out.getvalue()
+
+    def to_svg(self, *, scale=None, border=None, metadata=True):
+        scale = self.scale if scale is None else scale
+        border = self.border if border is None else border
+        _size(scale, border, self.module_count)
+        n = self.module_count + 2 * border
+        parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{n*scale}" height="{n*scale}" viewBox="0 0 {n} {n}" shape-rendering="crispEdges">'
+        ]
+        if metadata:
+            encoded = base64.b64encode(self._settings(scale, border).encode()).decode()
+            parts.append(f'<metadata id="imprintqr">{encoded}</metadata>')
+        parts.append('<rect width="100%" height="100%" fill="white"/>')
+        paths = {}
+        for y, row in enumerate(self.matrix, border):
+            for x, c in enumerate(row, border):
+                if c != (255, 255, 255):
+                    paths.setdefault(c, []).append(f"M{x} {y}h1v1h-1z")
+        for color, commands in paths.items():
+            parts.append('<path fill="#%02x%02x%02x" d="' % color + "".join(commands) + '"/>')
+        return "".join(parts) + "</svg>"
+
+    def save(self, path, **options):
+        dest = Path(path)
+        if dest.suffix.lower() == ".svg":
+            dest.write_text(self.to_svg(**options), encoding="utf8")
+        elif dest.suffix.lower() == ".png":
+            dest.write_bytes(self.to_png(**options))
+        else:
+            raise InvalidOptionError("Choose PNG or SVG")
+
+
+def load(path):
+    """Read editable settings and generate a new validated symbol locally."""
+    from dataclasses import replace
+    import zlib
+
+    with Path(path).open("rb") as stream:
+        raw = stream.read(16 * 1024 * 1024 + 1)
+    if len(raw) > 16 * 1024 * 1024:
+        raise InvalidOptionError("File exceeds 16 MiB")
+    settings = []
+    prefix = b"ImprintQR" + bytes(5)
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        pos = 8
+        while pos + 12 <= len(raw):
+            end = pos + 8 + int.from_bytes(raw[pos : pos + 4], "big")
+            chunk = raw[pos + 4 : end]
+            if end + 4 > len(raw) or zlib.crc32(chunk) != int.from_bytes(raw[end : end + 4], "big"):
+                raise InvalidOptionError("Corrupt PNG")
+            if chunk.startswith(b"iTXt" + prefix):
+                settings.append(chunk[4 + len(prefix) :])
+            pos = end + 4
+            if chunk == b"IEND":
+                break
+    elif raw.startswith(b"<svg "):
+        settings = [
+            base64.b64decode(s, validate=True)
+            for s in re.findall(
+                rb'<metadata id="imprintqr">([A-Za-z0-9+/=]{1,90000})</metadata>', raw
+            )
+        ]
+    if len(settings) != 1 or len(settings[0]) > 65536:
+        raise InvalidOptionError("Missing or invalid ImprintQR settings")
+    try:
+        s = json.loads(settings[0])
+        if not isinstance(s, dict) or type(s.get("imprint")) not in (dict, type(None)):
+            raise InvalidOptionError("Invalid imprint")
+        if s["format"] != "imprintqr" or s["formatVersion"] != 1:
+            raise InvalidOptionError("Unsupported design format")
+        i = s["imprint"]
+        if i is not None:
+            if i["type"] != "text" or i["font"] != "Tiny5":
+                raise InvalidImprintError("Unsupported imprint")
+            i = TextImprint(i["text"], i["colors"], i["background"])
+        qr = generate(
+            s["data"],
+            i,
+            profile=s["profile"],
+            encoding=s["encoding"],
+            min_version=s["minVersion"],
+            max_version=s["maxVersion"],
+            min_error_correction=s["minErrorCorrection"],
+        )
+        _size(s["scale"], s["border"], qr.module_count)
+        return replace(qr, scale=s["scale"], border=s["border"])
+    except (KeyError, TypeError, json.JSONDecodeError, RecursionError) as exc:
+        raise InvalidOptionError("Invalid ImprintQR settings") from exc
 
 
 @dataclass(frozen=True)
@@ -132,9 +351,7 @@ def _load_tiny5_bdf() -> dict[str, _BDFGlyph]:
             for hexadecimal in bitmap_rows:
                 bit_count = len(hexadecimal) * 4
                 value = int(hexadecimal, 16)
-                rows.append(
-                    tuple(bool(value & (1 << (bit_count - 1 - x))) for x in range(width))
-                )
+                rows.append(tuple(bool(value & (1 << (bit_count - 1 - x))) for x in range(width)))
             if encoding >= 0:
                 glyphs[chr(encoding)] = _BDFGlyph(
                     width, height, x_offset, y_offset, advance, tuple(rows)
@@ -161,7 +378,7 @@ def _text_bitmap(text: str) -> Image.Image:
         pen_x += glyph.advance
 
     if unsupported:
-        raise ValueError("Tiny5 BDF does not contain: " + ", ".join(unsupported))
+        raise UnsupportedGlyphError("Tiny5 BDF does not contain: " + ", ".join(unsupported))
     if not positioned:
         raise ValueError("text must contain at least one visible character")
 
@@ -203,15 +420,18 @@ def _normalize_lines(text: str | list[str]) -> tuple[str, ...]:
 
 
 def _parse_color(value) -> tuple[int, int, int]:
+    if isinstance(value, str) and not re.fullmatch(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?", value):
+        raise ValueError("Use #RGB or #RRGGBB")
     try:
+        if not isinstance(value, (list, tuple, str)):
+            raise ValueError
         color = ImageColor.getrgb(value) if isinstance(value, str) else tuple(value)
     except (TypeError, ValueError) as exc:
         raise ValueError(
             "each font color must be a Pillow color such as '#0054A4' or an RGB tuple"
         ) from exc
     if len(color) != 3 or any(
-        not isinstance(component, int) or not 0 <= component <= 255
-        for component in color
+        type(component) != int or not 0 <= component <= 255 for component in color
     ):
         raise ValueError("each font color must be an RGB color")
     return color
@@ -219,13 +439,13 @@ def _parse_color(value) -> tuple[int, int, int]:
 
 def _normalize_colors(colors, line_count: int) -> tuple[tuple[int, int, int], ...]:
     if isinstance(colors, str) or (
-        isinstance(colors, tuple)
+        isinstance(colors, (list, tuple))
         and len(colors) == 3
         and all(isinstance(component, int) for component in colors)
     ):
         color = _parse_color(colors)
         return (color,) * line_count
-    if not isinstance(colors, list):
+    if not isinstance(colors, (list, tuple)):
         raise ValueError("colors must be one color or one color per text line")
     if len(colors) != line_count:
         raise ValueError("when supplying multiple colors, provide exactly one per text line")
@@ -247,9 +467,7 @@ def _make_text_overlay(
     line_y = 1
     for pixels_image, color in zip(line_pixels, colors):
         line_x = 1 + (text_width - pixels_image.width) // 2
-        line_bounds.append(
-            (line_x, line_y, pixels_image.width, pixels_image.height, pixels_image)
-        )
+        line_bounds.append((line_x, line_y, pixels_image.width, pixels_image.height, pixels_image))
         foreground.paste(pixels_image, (line_x, line_y))
         source = pixels_image.load()
         destination = color_pixels.load()
@@ -285,9 +503,13 @@ def _make_text_overlay(
 
 
 def _candidate_matrix(raw, overlay: _TextOverlay):
-    matrix = [[(0, 0, 0) if value else (255, 255, 255) for value in row]
-              for row in getattr(raw, "matrix", raw)]
+    matrix = [
+        [(0, 0, 0) if value else (255, 255, 255) for value in row]
+        for row in getattr(raw, "matrix", raw)
+    ]
     size = len(matrix)
+    if overlay is None:
+        return matrix
     overlay_width, overlay_height = overlay.foreground.size
     if overlay_width > size or overlay_height > size:
         return None
@@ -364,7 +586,7 @@ def _rank(candidates, data):
             best, winner = score, (mask, image)
         if best == 21:
             break
-    return winner
+    return winner[0], best
 
 
 def _is_dark(value: tuple[int, int, int]) -> bool:
@@ -401,11 +623,7 @@ def _mask_penalty(matrix: Sequence[Sequence[tuple[int, int, int]]]) -> int:
     for y in range(size - 1):
         for x in range(size - 1):
             value = dark[y][x]
-            if (
-                dark[y][x + 1] == value
-                and dark[y + 1][x] == value
-                and dark[y + 1][x + 1] == value
-            ):
+            if dark[y][x + 1] == value and dark[y + 1][x] == value and dark[y + 1][x + 1] == value:
                 penalty += 3
 
     # Rule 3: finder-like 1:1:3:1:1 patterns with four light modules before
@@ -427,10 +645,15 @@ def _mask_penalty(matrix: Sequence[Sequence[tuple[int, int, int]]]) -> int:
 
 def _encode(data, version, error, mask, encoding):
     if encoding == "auto":
-        return segno.make_qr(data, version=version, error=error, mask=mask,
-                             boost_error=False).matrix
-    qr = qrcode.QRCode(version=version, border=0, mask_pattern=mask,
-                       error_correction=getattr(qrcode.constants, "ERROR_CORRECT_" + error))
+        return segno.make_qr(
+            data, version=version, error=error, mask=mask, boost_error=False
+        ).matrix
+    qr = qrcode.QRCode(
+        version=version,
+        border=0,
+        mask_pattern=mask,
+        error_correction=getattr(qrcode.constants, "ERROR_CORRECT_" + error),
+    )
     qr.add_data(QRData(data.encode("utf-8"), mode=MODE_8BIT_BYTE))
     qr.make(fit=False)
     return qr.get_matrix()
@@ -438,49 +661,54 @@ def _encode(data, version, error, mask, encoding):
 
 def generate(
     data: str,
-    text: str | list[str],
+    imprint=None,
     *,
-    colors: str | tuple[int, int, int] | list[str | Sequence[int]] = "#000000",
-    background: str = "box",
-    encoding: str = "byte",
-    profile: str = "resilient",
+    colors=None,
+    background=None,
+    encoding="byte",
+    profile="resilient",
+    min_version=1,
+    max_version=40,
+    min_error_correction="L",
 ) -> QRResult:
-    """Create the smallest, highest-viable-EC lettered QR that truly decodes.
-
-    ``text`` is either one string or a nonempty list of line strings. There is
-    no artificial line-count limit. ``colors`` may be one color for every
-    line or a list containing exactly one color per line. ``background``
-    is ``"box"`` (default), ``"boxes"`` for one rectangle per line, or
-    ``"outline"`` for a filled exterior silhouette with a one-module border.
-
-    The default is encoding="byte" for one UTF-8 segment shared with JavaScript.
-    Fast returns the first clean match. Resilient uses the following ranking.
-    Search order is QR version 1..40. Within each version it is H, Q, M, L.
-    At the first error-correction level with a successful candidate, all eight
-    masks are evaluated. The mask with the highest degraded-image decode score
-    is returned; the standard QR mask penalty and then mask number break ties.
-    """
-    if profile not in ("fast", "resilient"):
-        raise ValueError("profile must be fast or resilient")
-    if encoding not in ("auto", "byte"):
-        raise ValueError("encoding must be auto or byte")
+    """Generate a validated ordinary QR or a text imprint within the specified constraints."""
+    if (
+        type(min_version) != int
+        or type(max_version) != int
+        or not 1 <= min_version <= max_version <= 40
+        or min_error_correction not in _EC_LEVELS
+    ):
+        raise ConstraintError("Require 1 <= min_version <= max_version <= 40 and H, Q, M or L")
+    if profile not in ("fast", "resilient") or encoding not in ("auto", "byte"):
+        raise InvalidOptionError("Invalid profile or encoding")
     if not isinstance(data, str) or not data.strip():
-        raise ValueError("data must be a non-empty string")
-    if background not in {"box", "boxes", "outline"}:
-        raise ValueError("background must be 'box', 'boxes', or 'outline'")
-    lines = _normalize_lines(text)
-    colors = _normalize_colors(colors, len(lines))
-
-    line_pixels = tuple(_text_bitmap(line) for line in lines)
-    overlay = _make_text_overlay(line_pixels, colors, background)
-    if overlay.foreground.width > 177 or overlay.foreground.height > 177:
-        raise ValueError(
-            "the text block is physically larger than QR Version 40's "
-            "177-by-177-module matrix"
+        raise InvalidOptionError("Supply nonblank string data")
+    if len(data.encode("utf8")) > (2953 if encoding == "byte" else 7089):
+        raise CapacityError("Data exceeds QR capacity")
+    if imprint is None or isinstance(imprint, TextImprint):
+        if colors is not None or background is not None:
+            raise InvalidOptionError("Flat styling requires a string or list imprint")
+    else:
+        imprint = TextImprint(
+            imprint,
+            "#000000" if colors is None else colors,
+            "block" if background is None else background,
         )
-    minimum_version = max(1, (max(overlay.foreground.size) - 17 + 3) // 4)
-    for version in range(minimum_version, 41):
-        for error in _EC_LEVELS:
+    overlay = None
+    if imprint:
+        overlay = _make_text_overlay(
+            tuple(_text_bitmap(t) for t in imprint.text),
+            imprint.colors,
+            {"block": "box", "lines": "boxes", "outline": "outline"}[imprint.background],
+        )
+        min_fit = (max(overlay.foreground.size) - 17 + 3) // 4
+        if min_fit > max_version:
+            raise CapacityError("Imprint exceeds maximum version")
+    else:
+        min_fit = 1
+    attempts = 0
+    for version in range(max(min_version, min_fit), max_version + 1):
+        for error in _EC_LEVELS[: _EC_LEVELS.index(min_error_correction) + 1]:
             successful = []
             for mask in range(8):
                 try:
@@ -490,32 +718,32 @@ def generate(
                 matrix = _candidate_matrix(raw, overlay)
                 if matrix is None:
                     continue
+                attempts += 1
                 image = _render(matrix)
                 if _decodes_exactly(image, data):
                     successful.append((mask, image, matrix))
                     if profile == "fast":
                         break
             if successful:
-                mask, image, _ = successful[0]
+                mask, score = successful[0][0], None
                 if len(successful) > 1:
-                    mask, image = _rank(successful, data)
+                    mask, score = _rank(successful, data)
+                chosen = next(m for k, _, m in successful if k == mask)
                 return QRResult(
-                    image=image,
-                    data=data,
-                    text=lines,
-                    colors=colors,
-                    background=background,
-                    version=version,
-                    error_correction=error,
-                    mask=mask,
-                    module_count=len(matrix),
-                    scale=16,
-                    border=4,
+                    tuple(map(tuple, chosen)),
+                    data,
+                    imprint,
+                    version,
+                    error,
+                    mask,
+                    attempts,
+                    profile,
+                    encoding,
+                    min_version,
+                    max_version,
+                    min_error_correction,
+                    Diagnostics(len(successful), score),
                 )
-    raise RuntimeError(
-        "No QR version through 40 decoded successfully. Try fewer or shorter lines, "
-        "a darker font color, or background='outline'."
-    )
-
-
-__all__ = ["QRResult", "generate"]
+    if not attempts:
+        raise CapacityError("Data exceeds permitted capacity")
+    raise GenerationError("No candidate decoded within the constraints")

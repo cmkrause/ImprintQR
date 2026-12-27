@@ -1,23 +1,23 @@
-# ImprintQR algorithm • selection specification 0.3
+# ImprintQR algorithm • selection specification 0.4
 
 ## Inputs and layout
 
-Accept a nonblank payload, one or more nonblank lines of supported Tiny5 characters, and one RGB color per line. Use #RRGGBB for portable colors. The payload is preserved verbatim. Each line is a separate string. Reject unsupported glyphs and invalid backgrounds.
+Accept a nonblank payload, optionally one or more nonblank lines of supported Tiny5 characters, and one RGB color per line. Use #RRGGBB for portable colors. The payload is preserved verbatim. Each line is a separate string. Reject unsupported glyphs and invalid backgrounds.
 
 Rasterize each line from Tiny5 BDF advances and glyph offsets. One bitmap pixel occupies one module. Center lines in the widest line, with one empty row between lines and one module of padding around the block. Round all centering offsets down.
 
 | Background | Modules cleared to white before drawing text |
 | --- | --- |
-| box | Entire padded block |
-| boxes | Union of each line's bounding rectangle padded by one module |
+| block | Entire padded block |
+| lines | Union of each line's bounding rectangle padded by one module |
 | outline | For each occupied row of each line, fill from first to last ink pixel inclusive. Expand that union one module in all eight directions. |
 
 Paint only the original ink pixels in the specified colors. Preserve modules outside the clearing mask.
 
 ## Selection
 
-1. For versions v from 1 through 40, skip any side 17 + 4v smaller than the padded block in either dimension. Reject blocks exceeding 177 modules.
-2. At each version try H, Q, M, L in order. Skip levels lacking capacity for the payload.
+1. For versions v within the requested inclusive bounds (default 1 through 40), skip any side 17 + 4v smaller than the padded block in either dimension. Reject blocks exceeding 177 modules.
+2. At each version try H, Q, M, L in order. Skip levels below the requested minimum and levels lacking capacity for the payload.
 3. For each mask from 0 to 7, encode at that exact version and level. Center the block on the symbol, apply the overlay, then add a four-module white quiet zone.
 4. Require exact recovery of the payload from the composited rendering. Continue on failure. At the first version and level with a passing mask, apply the selected profile below. Never return an unverified fallback.
 5. Return pixels or image plus version, correction level, mask and unpadded module count. Report failure if no candidate succeeds.
@@ -62,4 +62,6 @@ Both libraries default to a single UTF-8 byte segment without an ECI header. Thi
 
 ## Public defaults
 
-Use `data` for the encoded string and `text` for the visible lines. Broadcast a single color across all lines. The defaults are black (#000000), a single white box, 16 pixels per module and a four-module border. See the [API examples](../README.md#shared-options).
+Use `data` for the encoded string and `imprint` for the optional visible design. Broadcast a single color across all lines. The defaults are black (#000000), a single white box, 16 pixels per module and a four-module border. See the [API examples](../README.md#shared-options).
+
+For ordinary symbols skip overlay composition. Count attempts at clean validation. Store editable settings per the [design format](design.md). Selection may differ because each engine validates and ranks with its own decoder.
