@@ -69,6 +69,8 @@ Lettered calls support `colors`, `background`, `profile` and `encoding`. JavaScr
 
 ## Development
 
+[Package validation and decoder results](experiments/package-validation.md) include reproducible clean-install checks and capacity limits. Both profiles passed every clean cross-decoder case in that comparison. The simulated results did not show a general advantage for resilient mode.
+
 - To run browser compatibility checks after building, install Playwright with `python -m pip install playwright`, run `python -m playwright install chromium`, then `python javascript/browser_test.py` and `python javascript/interop_test.py`.
 - [Specification](specification/algorithm.md) covers layout, candidate search and validation.
 - [Audit](specification/audit.md) explains why outputs can differ.

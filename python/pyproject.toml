@@ -8,8 +8,13 @@ license-files = ["LICENSE", "src/imprintqr/Tiny5-OFL.txt"]
 name = "imprintqr"
 version = "0.1.0.dev0"
 description = "Generate scannable QR codes with human-readable lettering"
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["qrcode>=8.3.1,<9", "segno>=1.6.6,<2", "Pillow>=10", "zxing-cpp>=3,<4"]
 
 [tool.setuptools.package-data]
 imprintqr = ["*.json", "*.txt"]
+
+[project.urls]
+Repository = "https://github.com/cmkrause/ImprintQR"
+Issues = "https://github.com/cmkrause/ImprintQR/issues"

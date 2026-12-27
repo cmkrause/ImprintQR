@@ -1,4 +1,4 @@
-import { svgPixels, pngPixels, DestinationMismatchError, UnverifiedDesignError } from "./verify";
+import { svgPixels, pngPixels, DestinationMismatchError, UnverifiedDesignError } from "./verify.js";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const bytes = (s: string) => encoder.encode(s);

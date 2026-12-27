@@ -1,8 +1,8 @@
-import { DestinationMismatchError, UnverifiedDesignError } from "./verify";
+import { DestinationMismatchError, UnverifiedDesignError } from "./verify.js";
 export { DestinationMismatchError, UnverifiedDesignError };
-import { png, svg, settings, dimensions, type RenderOptions } from "./design";
-export type { RenderOptions } from "./design";
-import { penalty, profiles, sample } from "./ranking";
+import { png, svg, settings, dimensions, type RenderOptions } from "./design.js";
+export type { RenderOptions } from "./design.js";
+import { penalty, profiles, sample } from "./ranking.js";
 export type Profile = "fast" | "resilient";
 import type QRCodeTypes from "qrcode";
 
@@ -49,7 +49,7 @@ const ERROR_LEVELS = ["H", "Q", "M", "L"] as const;
 let fontPromise: Promise<Map<string, Glyph>> | null = null;
 
 // Tiny5 Project Authors, SIL OFL 1.1. See assets/fonts/Tiny5/SOURCE.md.
-import fontSource, {fontVersion} from "./font";
+import fontSource, {fontVersion} from "./font.js";
 export {fontVersion};
 function loadTiny5() {
   if (!fontPromise) {
@@ -446,6 +446,10 @@ async function run(options: GenerateOptions, scale: number, border: number) {
   };
   if (profile !== "fast" && profile !== "resilient") throw new ImprintError("Invalid profile");
   if (typeof payloadText !== "string" || !payloadText.trim()) throw new ImprintError("Enter data to encode.");
+  if (/[\uD800-\uDFFF]/u.test(payloadText))
+    throw new ImprintError("Data contains an unpaired Unicode surrogate");
+  if (onProgress !== undefined && typeof onProgress !== "function")
+    throw new ImprintError("onProgress must be a function");
   const [font, { default: QRCode }, { default: jsQR }] = await Promise.all([
     loadTiny5(),
     import("qrcode"),
@@ -487,7 +491,7 @@ async function run(options: GenerateOptions, scale: number, border: number) {
         } catch (error) {
           if (
             error instanceof Error &&
-            /(code length overflow|cannot contain this amount of data|minimum version required)/i.test(
+            /(code length overflow|amount of data is too big|cannot contain this amount of data|minimum version required)/i.test(
               error.message,
             )
           )
@@ -644,4 +648,4 @@ export function toDataURL(...args: BrowserArgs): Promise<string> {
   return renderBrowser("toDataURL", args) as Promise<string>;
 }
 
-export default { generate, load, DestinationMismatchError, UnverifiedDesignError, drawResult, toCanvas, toDataURL };
+export default { generate, load, fontVersion, DestinationMismatchError, UnverifiedDesignError, drawResult, toCanvas, toDataURL };

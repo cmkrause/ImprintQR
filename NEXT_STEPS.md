@@ -6,9 +6,10 @@ Phase 3C.1a selected [Tiny5 3.003](experiments/font-review.md). Phases 3A–3C c
 
 Phase 3C.1b added original destination checks, explicit settings-only recovery, MIT licensing and distribution notice tests.
 
-1. **Phase 3D — Package and API validation.** Test installed wheels, npm tarballs and standalone browser use in clean environments. Review options, errors, metadata, capacity boundaries and Unicode. Add fixed byte-grid fixtures and a broader independent decoder sweep for the new sampler.
-2. **Phase 4 — Studio and documentation.** Verify mobile interaction, add worked examples and reference pages, then deploy Pages when approved.
-3. **Phase 5 — Release.** Recheck release notices, set up trusted publishing, tag releases and add citation metadata.
+[Phase 3D](experiments/package-validation.md) verified local packages, byte grids, Unicode and independent decoding. Follow up on hosted CI results. The simulated comparison did not establish a scan advantage for resilient mode.
+
+1. **Phase 4 — Studio and documentation.** Verify mobile interaction, add worked examples and reference pages, then deploy Pages when approved.
+2. **Phase 5 — Release.** Recheck release notices, set up trusted publishing, tag releases and add citation metadata.
 
 Before making scan-quality claims, print the Phase 1 sheet and compare both profiles on additional paired designs. Record device, print size, lighting, readability and exact scan results.
 

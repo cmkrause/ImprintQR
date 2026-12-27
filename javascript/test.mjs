@@ -23,3 +23,12 @@ assert.deepEqual(byte, await generate({...options,encoding:"byte",profile:"resil
 for (const invalid of [{data:""}, {colors:[]}, {encoding:"invalid"}, {profile:"invalid"}])
   await assert.rejects(generate({...options,...invalid}));
 await generate({data:"1234567890",imprint:"A",encoding:"auto"});
+
+// Fixed byte-mode source grids use explicit parameters, independent of decoder choices.
+const {default:encoder} = await import("qrcode");
+for (const {data,version,ec,mask,rows} of JSON.parse(readFileSync("test-vectors/byte-grids.json"))) {
+  const {modules}=encoder.create([{mode:"byte",data:new TextEncoder().encode(data)}],
+    {version,errorCorrectionLevel:ec,maskPattern:mask});
+  assert.equal(modules.size,rows.length);
+  assert.equal(modules.data.join(""),rows.join(""));
+}

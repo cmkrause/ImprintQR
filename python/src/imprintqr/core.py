@@ -544,7 +544,7 @@ def _render(matrix: Sequence[Sequence[tuple[int, int, int]]], scale=16, border=4
 
 
 def _decodes_exactly(image: Image.Image, expected: str) -> bool:
-    result = zxingcpp.read_barcode(image)
+    result = zxingcpp.read_barcode(image, text_mode=zxingcpp.TextMode.Plain)
     return result is not None and result.text == expected
 
 
@@ -684,7 +684,11 @@ def generate(
         raise InvalidOptionError("Invalid profile or encoding")
     if not isinstance(data, str) or not data.strip():
         raise InvalidOptionError("Supply nonblank string data")
-    if len(data.encode("utf8")) > (2953 if encoding == "byte" else 7089):
+    try:
+        byte_length = len(data.encode("utf8"))
+    except UnicodeEncodeError as exc:
+        raise InvalidOptionError("Data contains an unpaired Unicode surrogate") from exc
+    if byte_length > (2953 if encoding == "byte" else 7089):
         raise CapacityError("Data exceeds QR capacity")
     if imprint is None or isinstance(imprint, TextImprint):
         if colors is not None or background is not None:

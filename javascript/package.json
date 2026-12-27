@@ -1,5 +1,7 @@
 {
   "name": "imprintqr",
+  "description": "Generate scannable QR codes with human-readable lettering",
+  "repository": { "type": "git", "url": "git+https://github.com/cmkrause/ImprintQR.git", "directory": "javascript" },
   "version": "0.1.0-dev.0",
   "type": "module",
   "main": "./dist/index.js",

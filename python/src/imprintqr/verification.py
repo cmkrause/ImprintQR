@@ -70,7 +70,7 @@ def verify(raw, stored, allow_unverified):
                 raise ValueError("Unsupported PNG dimensions or format")
             source.load()
             image = source.copy()
-    codes = zxingcpp.read_barcodes(image, formats=zxingcpp.BarcodeFormat.QRCode)
+    codes = zxingcpp.read_barcodes(image, formats=zxingcpp.BarcodeFormat.QRCode, text_mode=zxingcpp.TextMode.Plain)
     if len(codes) > 1:
         raise ValueError("Multiple QR codes in design")
     if codes:

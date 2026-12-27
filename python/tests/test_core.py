@@ -93,3 +93,13 @@ class TestGeneration(unittest.TestCase):
             generate("test", max_version=0)
         with self.assertRaises(ValueError):
             generate("12345678901234567890", max_version=1, min_error_correction="H")
+
+    def test_byte_grids(self):
+        from imprintqr import core
+
+        path = Path(__file__).resolve().parents[2] / "test-vectors/byte-grids.json"
+        for case in json.loads(path.read_text(encoding="utf8")):
+            with self.subTest(mask=case["mask"]):
+                matrix = core._encode(case["data"], case["version"], case["ec"], case["mask"], "byte")
+                rows = ["".join("1" if v else "0" for v in row) for row in matrix]
+                self.assertEqual(rows, case["rows"])
