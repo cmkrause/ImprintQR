@@ -222,9 +222,10 @@ class QRResult:
         if metadata:
             info.add_itxt("ImprintQR", self._settings(scale or self.scale, border or self.border))
         image.save(out, "PNG", pnginfo=info)
+        image.close()
         out.seek(0)
         with Image.open(out) as saved:
-            if not _decodes_exactly(saved.convert("RGB"), self.data):
+            if not _decodes_exactly(saved, self.data):
                 raise GenerationError("Cannot verify the exported PNG destination")
         return out.getvalue()
 
@@ -543,18 +544,18 @@ def _candidate_matrix(raw, overlay: _TextOverlay):
 
 
 def _render(matrix: Sequence[Sequence[tuple[int, int, int]]], scale=16, border=4):
-    size = len(matrix)
-    modules = Image.new("RGB", (size, size), "white")
-    pixels = modules.load()
-    for y, row in enumerate(matrix):
-        for x, value in enumerate(row):
-            pixels[x, y] = value
-    canvas = Image.new("RGB", ((size + 2 * border) * scale,) * 2, "white")
-    canvas.paste(
-        modules.resize((size * scale,) * 2, Image.Resampling.NEAREST),
-        (border * scale, border * scale),
-    )
-    return canvas
+    # Scale the quiet zone together with the modules. Only one full-size image is live.
+    n = len(matrix)
+    side = n + 2 * border
+    modules = Image.new("RGB", (n, n))
+    modules.putdata([rgb for row in matrix for rgb in row])
+    if border:
+        canvas = Image.new("RGB", (side, side), "white")
+        canvas.paste(modules, (border, border))
+        modules = canvas
+    if scale == 1:
+        return modules
+    return modules.resize((side * scale, side * scale), Image.Resampling.NEAREST)
 
 
 def _decodes_exactly(image: Image.Image, expected: str) -> bool:
@@ -676,11 +677,32 @@ def _encode(data, version, error, mask, encoding):
     return qr.get_matrix()
 
 
-def _verified(matrix, data, scale, border, lettered):
-    required = [(scale, border)]
+def _masks(data, version, error, encoding):
+    """Share encoded data and parity within one byte-mode level only."""
+    if encoding == "auto":
+        for mask in range(8):
+            yield _encode(data, version, error, mask, encoding)
+        return
+    qr = qrcode.QRCode(version=version, border=0,
+                       error_correction=getattr(qrcode.constants, "ERROR_CORRECT_" + error))
+    qr.add_data(QRData(data.encode("utf-8"), mode=MODE_8BIT_BYTE))
+    for mask in range(8):
+        # The encoder's own mask search reuses data_cache via this method.
+        qr.makeImpl(False, mask)
+        yield qr.modules
+
+
+def _verified(matrix, data, scale, border, lettered, reference, mask):
+    sizes = [(scale, border)]
     if lettered:
-        required.extend((s, 4) for s in (4, 16, 3, 5, 6, 8, 10, 12))
-    return all(_decodes_exactly(_render(matrix, s, b), data) for s,b in dict.fromkeys(required))
+        sizes.extend((s, 4) for s in (4, 16, 3, 5, 6, 8, 10, 12))
+    for size in dict.fromkeys(sizes):
+        ok = _decodes_exactly(_render(matrix, *size), data)
+        if size == (16, 4):
+            reference[mask] = ok
+        if not ok:
+            return False
+    return True
 
 
 def generate(
@@ -754,9 +776,11 @@ def generate(
             break
         for error in _EC_LEVELS[:floor + 1]:
             candidates = []
+            reference = {}
+            grids = _masks(data, version, error, encoding)
             for mask in range(8):
                 try:
-                    raw = _encode(data, version, error, mask, encoding)
+                    raw = next(grids)
                 except (segno.DataOverflowError, DataOverflowError):
                     break
                 matrix = _candidate_matrix(raw, overlay)
@@ -767,14 +791,17 @@ def generate(
                 margin, words = damage(raw, matrix, version, error) if imprint else (1, 0)
                 candidates.append((-margin, words, mask, matrix))
                 if profile == "fast" and margin >= 1 and _verified(
-                    matrix, data, scale, border, bool(imprint)
+                    matrix, data, scale, border, bool(imprint), reference, mask
                 ):
                     return finish(matrix, mask, margin, words, version, error)
             if profile == "resilient":
                 for neg, words, mask, matrix in sorted(candidates):
-                    if neg < 0 and _verified(matrix, data, scale, border, bool(imprint)):
+                    if neg < 0 and _verified(matrix, data, scale, border, bool(imprint), reference, mask):
                         return finish(matrix, mask, -neg, words, version, error)
-            if anchor is None and any(_decodes_exactly(_render(c[3]), data) for c in candidates):
+            if anchor is None and any(
+                reference[m] if m in reference else _decodes_exactly(_render(grid), data)
+                for _, _, m, grid in candidates
+            ):
                 anchor, floor = version, _EC_LEVELS.index(error)
                 break
     if not attempts:

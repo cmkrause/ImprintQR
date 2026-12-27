@@ -112,3 +112,14 @@ class TestGeneration(unittest.TestCase):
                 matrix = core._encode(case["data"], case["version"], case["ec"], case["mask"], "byte")
                 rows = ["".join("1" if v else "0" for v in row) for row in matrix]
                 self.assertEqual(rows, case["rows"])
+
+    def test_shared_mask_encoding(self):
+        from imprintqr import core
+
+        for level in "HQML":
+            for v in (1, 5, 10, 27, 40):
+                with self.subTest(version=v, level=level):
+                    grids = list(core._masks("X", v, level, "byte"))
+                    self.assertEqual(len(grids), 8)
+                    for mask, actual in enumerate(grids):
+                        self.assertEqual(actual, core._encode("X", v, level, mask, "byte"))

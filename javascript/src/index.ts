@@ -211,21 +211,19 @@ function overlayMatrix(qr: QRCodeTypes.QRCode, overlay: TextOverlay): Uint8Clamp
 function decoderImage(modulePixels: Uint8ClampedArray, moduleCount: number, scale = 4, border = 4) {
   const dimension = (moduleCount + border * 2) * scale;
   const output = new Uint8ClampedArray(dimension * dimension * 4);
-  output.fill(255);
-  for (let my = 0; my < moduleCount; my++)
-    for (let mx = 0; mx < moduleCount; mx++) {
-      const source = (my * moduleCount + mx) * 4;
-      for (let dy = 0; dy < scale; dy++)
-        for (let dx = 0; dx < scale; dx++) {
-          const x = (mx + border) * scale + dx,
-            y = (my + border) * scale + dy,
-            target = (y * dimension + x) * 4;
-          output[target] = modulePixels[source];
-          output[target + 1] = modulePixels[source + 1];
-          output[target + 2] = modulePixels[source + 2];
-          output[target + 3] = 255;
-        }
+  // Copy whole RGBA values, then duplicate each completed scanline.
+  const source = new Uint32Array(modulePixels.buffer, modulePixels.byteOffset, moduleCount ** 2);
+  const target = new Uint32Array(output.buffer);
+  target.fill(0xffffffff);
+  for (let y = 0; y < moduleCount; y++) {
+    const start = (y + border) * scale * dimension + border * scale;
+    let next = start;
+    for (let x = 0; x < moduleCount; x++) {
+      target.fill(source[y * moduleCount + x], next, next + scale);
+      next += scale;
     }
+    for (let dy = 1; dy < scale; dy++) target.copyWithin(start + dy * dimension, start, next);
+  }
   return { data: output, width: dimension, height: dimension };
 }
 
@@ -240,7 +238,10 @@ function checkedImage(pixels: Uint8ClampedArray, n: number, data: string, scale:
   return image;
 }
 
-const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+// Return control between costly scans when running on a page's main thread.
+async function yieldPage() {
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+}
 
 export type Color = string | [number, number, number];
 export interface TextImprint {
@@ -504,11 +505,32 @@ async function run(options: GenerateOptions, scale: number, border: number) {
   const minimumVersion = Math.max(minVersion, Math.ceil((Math.max(overlay.width, overlay.height) - 17) / 4));
   let floor = ERROR_LEVELS.indexOf(minErrorCorrection);
   let anchor: number | undefined;
-  const verified = (q: Candidate) => {
+  let resumed = performance.now();
+  const checkpoint = async () => {
+    if (typeof document !== "undefined" && performance.now() - resumed >= 12) {
+      await yieldPage();
+      resumed = performance.now();
+    }
+  };
+  const reference = new WeakMap<Candidate, boolean>();
+  const check = async (q: Candidate, s: number, b: number) => {
+    const isReference = s === 4 && b === 4;
+    if (isReference && reference.has(q)) return reference.get(q)!;
+    await checkpoint();
+    const ok = reads(decoderImage(q.pixels, q.moduleCount, s, b), payloadText);
+    if (isReference) reference.set(q, ok);
+    return ok;
+  };
+  const verified = async (q: Candidate) => {
     dimensions(q.moduleCount, scale, border);
-    if (!reads(decoderImage(q.pixels, q.moduleCount, scale, border), payloadText)) return false;
-    return !imprint || [4, 16, 3, 5, 6, 8, 10, 12].every(s =>
-      (s === scale && border === 4) || reads(decoderImage(q.pixels, q.moduleCount, s), payloadText));
+    if (!(await check(q, scale, border))) return false;
+    if (imprint) {
+      for (const s of [4, 16, 3, 5, 6, 8, 10, 12]) {
+        if (s === scale && border === 4) continue;
+        if (!(await check(q, s, 4))) return false;
+      }
+    }
+    return true;
   };
   for (let version = minimumVersion; version <= maxVersion && (anchor === undefined || version <= anchor + 3); version++)
     for (const errorCorrection of ERROR_LEVELS.slice(0, floor + 1)) {
@@ -537,22 +559,27 @@ async function run(options: GenerateOptions, scale: number, border: number) {
         onProgress?.({ version, errorCorrection, attempts });
         const metrics = imprint ? damage(qr, pixels) : { weakestMargin: 1, damagedCodewords: 0 };
         const q = { pixels, moduleCount: qr.modules.size, version, errorCorrection, mask, attempts, ...metrics };
-        if (profile === "fast" && q.weakestMargin >= 1 && verified(q)) return finish(q);
+        if (profile === "fast" && q.weakestMargin >= 1 && await verified(q)) return finish(q);
         candidates.push(q);
-        if (attempts % 4 === 0) await nextFrame();
+        await checkpoint();
       }
       if (profile === "resilient") {
         candidates.sort((a,b) => b.weakestMargin - a.weakestMargin ||
           a.damagedCodewords - b.damagedCodewords || a.mask - b.mask);
         for (const q of candidates) {
-          if (q.weakestMargin >= 1 && verified(q)) return finish({...q, attempts});
+          if (q.weakestMargin >= 1 && await verified(q)) return finish({...q, attempts});
         }
       }
       // Anchor at the original clean level before trying larger grids.
-      if (anchor === undefined && candidates.some(q => reads(decoderImage(q.pixels, q.moduleCount), payloadText))) {
-        anchor = version;
-        floor = ERROR_LEVELS.indexOf(errorCorrection);
-        break;
+      if (anchor === undefined) {
+        for (const q of candidates) {
+          if (await check(q, 4, 4)) {
+            anchor = version;
+            floor = ERROR_LEVELS.indexOf(errorCorrection);
+            break;
+          }
+        }
+        if (anchor !== undefined) break;
       }
     }
   throw new ImprintError("No verified candidate within the size and correction limits", attempts ? "GENERATION" : "CAPACITY_EXCEEDED");

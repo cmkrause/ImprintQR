@@ -1,0 +1,9 @@
+runtime,build,format,side,ms,rssKiB,bytes
+python,base,png,990,91,47924,6877
+node,base,png,990,251,105860,30313
+python,base,svg,990,10,39928,9705
+node,base,svg,990,72,114280,9705
+python,base,png,4095,1371,325512,61233
+node,base,png,4095,3165,266572,250350
+python,base,svg,4095,244,194028,9707
+node,base,svg,4095,1287,196496,9707

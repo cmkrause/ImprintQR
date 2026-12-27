@@ -15,13 +15,11 @@ Phase 3C.1b added original destination checks, explicit settings-only recovery, 
 - [3E.4c.1](experiments/resilience/repeats.md) found clean scale-dependent failures. Prioritize exact clean reads over ranking.
 - [3E.4c.2](experiments/resilience/strict.md) achieved exact clean PNG reads across the development set with one spare codeword per block and bounded growth. Keep this provisional until independent validation.
 - [3E.4c.3](experiments/resilience/production.md) implemented independent selection and export verification.
-- **3E.4c.4** Benchmark both profiles, including large exports and browser responsiveness. Freeze policy before independent validation.
-- **3E.4c.4** Benchmark the validation cost and freeze a policy before holdout evaluation.
-- **3E.4d** Consider alternate levels only if needed and only where lettering retains its physical size and readability.
-- **3E.5** Freeze one candidate and the evaluation before using the 72 reserved designs once. Target at least 10% relative failure reduction versus fast per cross-decoder direction, no clean regressions and report uncertainty. Add a fresh decoder if feasible. Inconclusive evidence warrants more independent cases before claiming an advantage.
-- **3E.6** Physical validation when a printer is available.
+- [3E.4c.4](experiments/performance/README.md) benchmarked both profiles and retained strict validation. Keep the one-word reserve, artwork and bounded recovery fixed. Defer alternate levels unless new evidence warrants them.
+- **3E.5** Run the [predeclared validation plan](experiments/performance/validation-plan.md) on the 72 reserved designs once. Separate improvements over legacy fast from the effect of ranking under identical strict checks.
+- **3E.6** Physical validation when a printer is available. Include readability and scan distance, especially on designs where the grid grew.
 
-1. **Phase 4 — Studio and documentation.** Verify mobile interaction, add worked examples and reference pages, then deploy Pages when approved.
+1. **Phase 4 — Studio and documentation.** Prototype generation and export in a persistent Web Worker, ignore stale results and verify mobile interaction. Consider resilient as the Studio default after validation. Add examples and reference pages before deploying Pages when approved.
 2. **Phase 5 — Release.** Recheck release notices, set up trusted publishing, tag releases and add citation metadata.
 
 Before making scan-quality claims, print the Phase 1 sheet and compare both profiles on additional paired designs. Record device, print size, lighting, readability and exact scan results.

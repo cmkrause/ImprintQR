@@ -51,3 +51,31 @@ assert.equal(sized.border,5);
 assert.equal((await sized.regenerate({scale:8})).scale,8);
 await assert.rejects(sized.toPNG({scale:0}));
 assert.throws(()=>sized.toSVG({border:3}));
+
+// Exercise repeated PNG rows that straddle compression batches, including custom borders.
+const { inflateSync } = await import("node:zlib");
+const large = await generate({data:"https://example.org/menu",imprint:"MENU"});
+const scale=23, border=5, side=(large.moduleCount+2*border)*scale;
+const png=Buffer.from(await large.toPNG({scale,border,metadata:false}));
+const parts=[];
+for (let offset=8; offset<png.length;) {
+  const length=png.readUInt32BE(offset);
+  if (png.toString("ascii",offset+4,offset+8)==="IDAT")
+    parts.push(png.subarray(offset+8,offset+8+length));
+  offset+=length+12;
+}
+const raw=inflateSync(Buffer.concat(parts));
+const pixels=large.pixels;
+assert.equal(raw.length,(side*3+1)*side);
+for (let y=0; y<side; y++) {
+  const row=Math.floor(y/scale)-border;
+  const start=y*(side*3+1);
+  assert.equal(raw[start],0);
+  for (let x=0; x<side; x++) {
+    const col=Math.floor(x/scale)-border;
+    const inside=row>=0 && row<large.moduleCount && col>=0 && col<large.moduleCount;
+    const src=(row*large.moduleCount+col)*4;
+    for (let k=0;k<3;k++)
+      assert.equal(raw[start+1+3*x+k],inside?pixels[src+k]:255);
+  }
+}

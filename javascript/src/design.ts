@@ -51,22 +51,40 @@ export function dimensions(n: number, scale: number, border: number) {
 export async function png(p: Uint8ClampedArray, n: number, scale: number, border: number, json: string) {
   const side = dimensions(n, scale, border) * scale;
   const stride = 1 + side * 3;
-  const raw = new Uint8Array(stride * side).fill(255);
-  for (let y = 0; y < side; y++) {
-    raw[y * stride] = 0;
-    const row = Math.floor(y / scale) - border;
-    if (row < 0 || row >= n) continue;
-    let dest = y * stride + 1 + border * scale * 3;
-    for (let x = 0; x < n; x++) {
-      const i = (row * n + x) * 4;
-      for (let k = 0; k < scale; k++) {
-        raw[dest++] = p[i];
-        raw[dest++] = p[i + 1];
-        raw[dest++] = p[i + 2];
+  // Produce bounded batches on demand. No full-size uncompressed RGB buffer.
+  let y = 0;
+  const rows = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    pull(controller) {
+      const count = Math.min(side - y, Math.max(1, Math.floor(262144 / stride)));
+      const batch = new Uint8Array(stride * count).fill(255);
+      // A batch can cross module rows, so build each distinct scanline once.
+      for (let start = 0; start < count;) {
+        const line = y + start;
+        const moduleY = Math.floor(line / scale) - border;
+        const offset = start * stride;
+        batch[offset] = 0;
+        if (moduleY >= 0 && moduleY < n) {
+          let dest = offset + 1 + border * scale * 3;
+          for (let x = 0; x < n; x++) {
+            const i = (moduleY * n + x) * 4;
+            for (let k = 0; k < scale; k++) {
+              batch[dest++] = p[i];
+              batch[dest++] = p[i + 1];
+              batch[dest++] = p[i + 2];
+            }
+          }
+        }
+        const repeat = Math.min(count - start, scale - (line % scale));
+        for (let k = 1; k < repeat; k++)
+          batch.copyWithin(offset + k * stride, offset, offset + stride);
+        start += repeat;
       }
-    }
-  }
-  const compressed = new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"));
+      controller.enqueue(batch);
+      y += count;
+      if (y === side) controller.close();
+    },
+  });
+  const compressed = rows.pipeThrough(new CompressionStream("deflate"));
   return join(
     signature,
     chunk("IHDR", join(uint(side), uint(side), Uint8Array.of(8, 2, 0, 0, 0))),
