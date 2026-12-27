@@ -1,0 +1,7 @@
+# Frozen comparison · 3E.5d
+
+Use 36 new synthetic cases, half non-ASCII, 12 each with one, two and three lines. Include short, medium and long payloads and all three backgrounds. Keep case 47 separate. Freeze this plan before running the new designs. Never shift lettering. Use fixed level M, starting at version 5, 8 or 11 by length group and allow three increments. Reject capacity overflow, clipped artwork and less than one spare word per block. Rank by descending reserve, ascending damage then mask. Require exact ZXing C++ and jsQR at 4, 8 and 16 pixels/module before accepting a candidate. Record failures without dropping cases.
+
+Compare implicit bytes, ECI 26 for non-ASCII with the same ranking, and ECI with centered retries. Retry only on a miss or wrong output from ZBar, OpenCV, ArUco or WeChat at those three scales. Try the next eligible centered mask at that version until all six readers agree, otherwise retain the primary pass and flag exhaustion. This diagnostic screen needs native readers and does not imply shipping them. Compare independently reconstructed TypeScript and Python candidate grids and damage scores. Verify both primary decoders at scales 3–16 on selected outputs.
+
+Use the existing 12-reader panel and 16 paired simulations, seed index 95000 + id. Report wrong payloads separately. Require zero new primary failures, no wrong clean outputs and no losses in total simulated exact reads outside the screen before proposing adoption. Assess per-reader regressions and fixed-width results separately. No retuning on these cases.

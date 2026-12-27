@@ -20,8 +20,8 @@ Phase 3C.1b added original destination checks, explicit settings-only recovery, 
 - [3E.5a](experiments/compatibility/README.md) found clean alternatives for both ZBar misses and six related cases across 12 reader configurations. The adaptive search is diagnostic only.
 - [3E.5b](experiments/offset/README.md) compared offsets and masks. Keep centering by default. Review the four visual pairs and prototype opt-in axis-only recovery capped at two modules.
 - [3E.5c](experiments/destinations/README.md) isolated Unicode interpretation and a legacy reader defect. Test explicit UTF-8 ECI for non-ASCII data in both implementations, with capacity, reserve and mixed-reader regression checks before adoption.
-- **3E.5d** Prototype byte-identical Python and TypeScript ECI handling. Include case 47 as a mask regression. Freeze the centered retry rule before new independent tests, and assess optional movement separately.
-- **3E.5e** Benchmark end-to-end generation including recovery in both libraries before deciding on profiles.
+- [3E.5d](experiments/centered/README.md) supports UTF-8 ECI for non-ASCII byte mode. Centered retries lost reads outside the screen. Keep the native screening panel experimental and movement disabled.
+- **3E.5e** Integrate ECI in isolated package builds with capacity and export checks. Benchmark fast and resilient end to end in Python and browser JavaScript. Decide profiles before changing defaults. Keep the 36 cases for regression only.
 - **3E.6** Physical validation when a printer is available. Include readability and scan distance, especially on designs where the grid grew.
 
 1. **Phase 4 — Studio and documentation.** Prototype generation and export in a persistent Web Worker, ignore stale results and verify mobile interaction. Use one automatic Studio path. Decide whether to retain both API profiles before publication. Add examples and reference pages before deploying Pages when approved.
