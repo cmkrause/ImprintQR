@@ -1,1 +1,12 @@
-{"name":"imprintqr","version":"0.1.0-dev.0","type":"module","main":"./dist/index.js","types":"./dist/index.d.ts","files":["dist","Tiny5-OFL.txt"]}
+{
+  "name": "imprintqr",
+  "version": "0.1.0-dev.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "license": "MIT"
+}

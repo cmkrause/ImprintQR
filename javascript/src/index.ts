@@ -1,3 +1,5 @@
+import { DestinationMismatchError, UnverifiedDesignError } from "./verify";
+export { DestinationMismatchError, UnverifiedDesignError };
 import { png, svg, settings, dimensions, type RenderOptions } from "./design";
 export type { RenderOptions } from "./design";
 import { penalty, profiles, sample } from "./ranking";
@@ -376,9 +378,9 @@ export class QRResult {
   }
 }
 
-export async function load(file: Blob | Uint8Array) {
+export async function load(file: Blob | Uint8Array, options: {allowUnverified?:boolean}={}) {
   const { data, imprint, profile, encoding, minVersion, maxVersion, minErrorCorrection, scale, border } =
-    await settings(file);
+    await settings(file,options.allowUnverified===true);
   if (imprint !== null && (imprint?.type !== "text" || imprint.font !== "Tiny5"))
     throw new ImprintError("Unsupported imprint");
   return run({ data, imprint, profile, encoding, minVersion, maxVersion, minErrorCorrection }, scale, border);
@@ -642,4 +644,4 @@ export function toDataURL(...args: BrowserArgs): Promise<string> {
   return renderBrowser("toDataURL", args) as Promise<string>;
 }
 
-export default { generate, load, drawResult, toCanvas, toDataURL };
+export default { generate, load, DestinationMismatchError, UnverifiedDesignError, drawResult, toCanvas, toDataURL };

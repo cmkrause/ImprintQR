@@ -3,6 +3,8 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   BackgroundMode,
+  DestinationMismatchError,
+  UnverifiedDesignError,
   load,
   drawResult,
   generate as generateQR,
@@ -31,6 +33,11 @@ export default function Home() {
   const [mode, setMode] = useState<BackgroundMode>("outline");
   const [result, setResult] = useState<QRResult | null>(null);
   const [progress, setProgress] = useState<GenerationProgress | null>(null);
+  const [warning, setWarning] = useState<{
+    file: File;
+    reason: DestinationMismatchError | UnverifiedDesignError;
+  } | null>(null);
+  const [recovered, setRecovered] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -41,6 +48,7 @@ export default function Home() {
   const [plain, setPlain] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const generate = useCallback(async () => {
+    setWarning(null);
     setBusy(true);
     setError(null);
     setProgress(null);
@@ -95,12 +103,16 @@ export default function Home() {
   function removeLine(id: string) {
     setLines((current) => (current.length === 1 ? current : current.filter((line) => line.id !== id)));
   }
-  async function openDesign(file: File) {
+  async function openDesign(file: File, allowUnverified = false) {
+    setResult(null);
+    setRecovered(false);
+    setWarning(null);
     setBusy(true);
     setError(null);
     setProgress(null);
     try {
-      const qr = await load(file);
+      const qr = await load(file, { allowUnverified });
+      setRecovered(allowUnverified);
       setSource(qr);
       setResult(qr);
       setUrl(qr.data);
@@ -112,7 +124,9 @@ export default function Home() {
         setLines(i.text.map((text, k) => ({ id: "opened-" + k, text, color: i.colors[k] })));
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Cannot open this design.");
+      if (e instanceof DestinationMismatchError || e instanceof UnverifiedDesignError)
+        setWarning({ file, reason: e });
+      else setError(e instanceof Error ? e.message : "Cannot open this design.");
     } finally {
       setBusy(false);
     }
@@ -185,8 +199,45 @@ export default function Home() {
               Open editable PNG or SVG
             </button>
             <p className="file-note">
-              Opening regenerates the pattern from embedded settings. Check the destination before sharing.
+              Studio checks the original QR against the saved destination, then regenerates the pattern.
+              Review the destination before sharing.
             </p>
+            {warning && (
+              <div className="import-warning" role="alert">
+                <strong>
+                  {warning.reason instanceof DestinationMismatchError
+                    ? "Import blocked. Destinations differ."
+                    : "Original QR could not be verified."}
+                </strong>
+                {warning.reason instanceof DestinationMismatchError && (
+                  <p>
+                    Encoded destination<code>{warning.reason.decoded}</code>
+                  </p>
+                )}
+                <p>
+                  Stored destination<code>{warning.reason.stored}</code>
+                </p>
+                {warning.reason instanceof UnverifiedDesignError && (
+                  <>
+                    <p>
+                      Only continue if you trust these settings. Studio will generate a new QR from the stored
+                      destination.
+                    </p>
+                    <button type="button" onClick={() => void openDesign(warning.file, true)}>
+                      Import unverified settings only
+                    </button>
+                  </>
+                )}
+                <button type="button" onClick={() => setWarning(null)}>
+                  Dismiss
+                </button>
+              </div>
+            )}
+            {recovered && (
+              <p className="file-note" role="status">
+                Recovered settings only. The original QR was unreadable. Validation applies to the new QR.
+              </p>
+            )}
             {source && (
               <p className="file-note">
                 Using {source.encoding} encoding, versions {source.minVersion}–{source.maxVersion}, minimum
@@ -346,7 +397,7 @@ export default function Home() {
           </div>
           {error && (
             <p className="error">
-              <strong>Couldn’t generate this one.</strong>
+              <strong>Couldn’t complete this action.</strong>
               {error}
             </p>
           )}
@@ -403,6 +454,12 @@ export default function Home() {
 
       <footer>
         <p>Static. Private. No accounts, uploads, or tracking.</p>
+        <p>
+          <a href="./LICENSE" download>
+            MIT license
+          </a>{" "}
+          · <a href="./THIRD_PARTY_NOTICES.txt">Third-party notices</a>
+        </p>
         <p>
           Letterforms from{" "}
           <a href="https://github.com/Gissio/font_Tiny5" target="_blank" rel="noreferrer">

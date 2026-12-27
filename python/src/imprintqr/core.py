@@ -248,10 +248,11 @@ class QRResult:
             raise InvalidOptionError("Choose PNG or SVG")
 
 
-def load(path):
+def load(path, *, allow_unverified=False):
     """Read editable settings and generate a new validated symbol locally."""
     from dataclasses import replace
     import zlib
+    from .verification import verify
 
     with Path(path).open("rb") as stream:
         raw = stream.read(16 * 1024 * 1024 + 1)
@@ -260,17 +261,26 @@ def load(path):
     settings = []
     prefix = b"ImprintQR" + bytes(5)
     if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        types = []
         pos = 8
         while pos + 12 <= len(raw):
             end = pos + 8 + int.from_bytes(raw[pos : pos + 4], "big")
             chunk = raw[pos + 4 : end]
             if end + 4 > len(raw) or zlib.crc32(chunk) != int.from_bytes(raw[end : end + 4], "big"):
                 raise InvalidOptionError("Corrupt PNG")
+            kind = chunk[:4]
+            if kind not in (b"IHDR", b"IDAT", b"IEND", b"iTXt") or len(types) >= 4096:
+                raise InvalidOptionError("Unsupported PNG structure")
+            types.append(kind)
+            if kind == b"IHDR" and (len(chunk) != 17 or chunk[12:] != bytes([8,2,0,0,0])):
+                raise InvalidOptionError("Unsupported PNG format")
             if chunk.startswith(b"iTXt" + prefix):
                 settings.append(chunk[4 + len(prefix) :])
             pos = end + 4
             if chunk == b"IEND":
                 break
+        if pos != len(raw) or not re.fullmatch(b"IHDR(?:iTXt)?(?:IDAT)+IEND", b"".join(types)):
+            raise InvalidOptionError("Incomplete or unsupported PNG")
     elif raw.startswith(b"<svg "):
         settings = [
             base64.b64decode(s, validate=True)
@@ -291,6 +301,9 @@ def load(path):
             if i["type"] != "text" or i["font"] != "Tiny5":
                 raise InvalidImprintError("Unsupported imprint")
             i = TextImprint(i["text"], i["colors"], i["background"])
+        if not isinstance(s["data"], str) or not s["data"].strip():
+            raise InvalidOptionError("Invalid destination")
+        verify(raw, s["data"], allow_unverified is True)
         qr = generate(
             s["data"],
             i,

@@ -1,3 +1,4 @@
+import { svgPixels, pngPixels, DestinationMismatchError, UnverifiedDesignError } from "./verify";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const bytes = (s: string) => encoder.encode(s);
@@ -107,25 +108,48 @@ export function svg(p: Uint8ClampedArray, n: number, scale: number, border: numb
 }
 
 // Only read ImprintQR settings. Never inject or execute SVG markup.
-export async function settings(file: Blob | Uint8Array) {
+export async function settings(file: Blob | Uint8Array, allowUnverified: boolean) {
   if ((file instanceof Uint8Array ? file.length : file.size) > 16777216)
     throw new Error("File exceeds 16 MiB");
   const a = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
+  let artwork: () => ReturnType<typeof svgPixels> | ReturnType<typeof pngPixels>;
   const found: Uint8Array[] = [];
   if (signature.every((b, i) => a[i] === b)) {
     const view = new DataView(a.buffer, a.byteOffset, a.byteLength);
+    const chunks: Uint8Array[] = [];
+    let size = 0,
+      ended = false,
+      seenText = false;
     for (let i = 8; i + 12 <= a.length;) {
       const end = i + 8 + view.getUint32(i);
       if (end + 4 > a.length || crc(a.subarray(i + 4, end)) !== view.getUint32(end))
         throw new Error("Corrupt PNG");
       const type = decoder.decode(a.subarray(i + 4, i + 8));
-      if (type === "iTXt" && prefix.every((b, k) => a[i + 8 + k] === b))
-        found.push(a.subarray(i + 8 + prefix.length, end));
-      if (type === "IEND") break;
+      if (type === "IHDR" && i === 8 && end === i + 21) {
+        size = view.getUint32(i + 8);
+        if (
+          !size ||
+          size > 8192 ||
+          size !== view.getUint32(i + 12) ||
+          ![8, 2, 0, 0, 0].every((v, k) => a[i + 16 + k] === v)
+        )
+          throw new Error("Unsupported PNG dimensions or format");
+      } else if (type === "iTXt" && !seenText && !chunks.length && size) {
+        seenText = true;
+        if (prefix.every((b, k) => a[i + 8 + k] === b)) found.push(a.subarray(i + 8 + prefix.length, end));
+      } else if (type === "IDAT" && size && chunks.length < 4093) {
+        chunks.push(a.subarray(i + 8, end));
+      } else if (type === "IEND" && end === i + 8 && end + 4 === a.length && chunks.length) {
+        ended = true;
+        break;
+      } else throw new Error("Unsupported PNG structure");
       i = end + 4;
     }
+    if (!ended) throw new Error("Incomplete PNG");
+    artwork = () => pngPixels(chunks, size);
   } else {
     const xml = decoder.decode(a);
+    artwork = () => svgPixels(xml);
     if (xml.startsWith("<svg "))
       for (const m of xml.matchAll(/<metadata id="imprintqr">([A-Za-z0-9+/=]{1,90000})<\/metadata>/g))
         found.push(Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0)));
@@ -148,5 +172,11 @@ export async function settings(file: Blob | Uint8Array) {
     ].every((k) => Object.hasOwn(s, k))
   )
     throw new Error("Unsupported or incomplete ImprintQR settings");
+  if (typeof s.data !== "string" || !s.data.trim()) throw new Error("Invalid destination");
+  const { rgba, side } = await artwork();
+  const { default: jsQR } = await import("jsqr");
+  const decoded = jsQR(rgba, side, side, { inversionAttempts: "dontInvert" });
+  if (decoded && decoded.data !== s.data) throw new DestinationMismatchError(decoded.data, s.data);
+  if (!decoded && !allowUnverified) throw new UnverifiedDesignError(s.data);
   return s;
 }

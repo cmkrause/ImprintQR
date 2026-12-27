@@ -1,3 +1,4 @@
+from .verification import DestinationMismatchError, UnverifiedDesignError
 import qrcode as _qrcode
 
 from .core import (
@@ -15,6 +16,7 @@ from .core import (
 )
 
 __all__ = [
+    "DestinationMismatchError", "UnverifiedDesignError",
     "QRResult",
     "generate",
     "make",

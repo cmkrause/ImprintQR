@@ -1,3 +1,4 @@
+import {applyNotices} from "./tools/notices.mjs";
 import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -9,11 +10,14 @@ writeFileSync("javascript/src/font.ts",
 const compile = (...args) => execFileSync(process.execPath, ["node_modules/typescript/bin/tsc","--target","es2022","--module","esnext","--moduleResolution","bundler","--strict","--skipLibCheck", ...args], {stdio:"inherit"});
 compile("--declaration","--emitDeclarationOnly","--outDir","javascript/dist","javascript/src/index.ts");
 const bundle = {entryPoints:["javascript/src/index.ts"], bundle:true, minify:true};
-await build({...bundle,format:"esm",outfile:"javascript/dist/index.js"});
+const library = await build({...bundle,metafile:true,format:"esm",outfile:"javascript/dist/index.js"});
 await build({...bundle,format:"iife",globalName:"ImprintQR",outfile:"javascript/dist/imprintqr.min.js"});
 compile("--noEmit","--jsx","react-jsx","website/main.tsx");
 mkdirSync("dist",{recursive:true});
-await build({entryPoints:["website/main.tsx"],bundle:true,minify:true,jsx:"automatic",outfile:"dist/main.js"});
+const site = await build({metafile:true,entryPoints:["website/main.tsx"],bundle:true,minify:true,jsx:"automatic",outfile:"dist/main.js"});
 copyFileSync("website/favicon.svg","dist/favicon.svg");
 for (const dir of ["dist","javascript/dist"]) copyFileSync(assets+"Tiny5-OFL.txt",dir+"/Tiny5-OFL.txt");
 writeFileSync("dist/index.html", readFileSync("website/index.html","utf8").replace("main.tsx","main.js").replace("</head>",'<link rel="stylesheet" href="./main.css"></head>'));
+applyNotices("javascript/dist",["index.js","imprintqr.min.js"],Object.keys(library.metafile.inputs));
+applyNotices("dist",["main.js"],Object.keys(site.metafile.inputs),true);
+execFileSync(process.execPath,["tools/notices.mjs","--check"],{stdio:"inherit"});

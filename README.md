@@ -75,7 +75,7 @@ Lettered calls support `colors`, `background`, `profile` and `encoding`. JavaScr
 - [Shared cases](test-vectors/cases.json) drive both test suites. After installation and build, run `npm test` and `python -m unittest discover -s python/tests`.
 - [Python](python/src/imprintqr), [TypeScript](javascript/src) and [Studio](website) contain the implementations.
 
-Inspired by [Aaron Parecki’s Vanity-QRCODE project](https://aaronparecki.com/2015/10/05/12/fun-with-qr-codes). [Tiny5](https://github.com/Gissio/font_Tiny5) is bundled under the [SIL Open Font License](assets/fonts/Tiny5/OFL.txt). Project licensing and third-party distribution review are pending.
+Inspired by [Aaron Parecki’s Vanity-QRCODE project](https://aaronparecki.com/2015/10/05/12/fun-with-qr-codes). [Tiny5](https://github.com/Gissio/font_Tiny5) is bundled under the [SIL Open Font License](assets/fonts/Tiny5/OFL.txt). Original ImprintQR code is available under the [MIT License](LICENSE), copyright © 2026 Christopher Krause. Bundled components retain their [third-party licenses](THIRD_PARTY_NOTICES.md). Keep the notices with redistributed builds.
 
 See the [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.md).
 
@@ -108,6 +108,16 @@ const svg = order.toSVG({metadata: false});
 ```
 
 Use Python `to_png()` for bytes and `to_svg()` for a string. JavaScript PNG export needs CompressionStream. Native exports are the editable path. Canvas, raw Pillow images and compatibility helpers produce ordinary images. Only settings are stored. Regeneration can change the pattern. Retain the original for exact reprints. [Format and trust model](specification/design.md).
+
+### Destination checks
+
+Before regenerating, both libraries independently decode the original artwork and compare the decoded string with the editable destination. Studio shows both strings as plain text on mismatch and blocks import. This checks destination consistency only. A matching link can still be unsafe.
+
+- A `DestinationMismatchError` includes `decoded` and `stored`. Recovery cannot override it.
+- An `UnverifiedDesignError` includes `stored`. After reviewing that value, explicitly request settings-only recovery with Python `load(path, allow_unverified=True)` or JavaScript `await load(file, {allowUnverified: true})`. This produces a newly validated design. Never enable recovery automatically for untrusted files.
+- Unsupported structures and missing settings are rejected. Keep original exports. Editing or recompressing an image with another tool can make it incompatible.
+
+JavaScript PNG import requires DecompressionStream. Run `python javascript/import_test.py` after building and installing the browser-test dependencies. Run `python tools/check_notices.py` with build and setuptools 77.0.3+ to inspect a local wheel and npm tarball without publishing.
 
 ## Shared options
 

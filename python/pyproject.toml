@@ -1,8 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
+license = "MIT"
+license-files = ["LICENSE", "src/imprintqr/Tiny5-OFL.txt"]
 name = "imprintqr"
 version = "0.1.0.dev0"
 description = "Generate scannable QR codes with human-readable lettering"
