@@ -518,3 +518,29 @@ dl div {
     font-size: 17px;
   }
 }
+.section {
+  --highlight: #ffdc75;
+}
+.sample-key {
+  margin: -6px 0 13px;
+  font-size: 0.93rem;
+  color: #505050;
+}
+.sample-key::before {
+  content: "";
+  display: inline-block;
+  width: 0.86em;
+  height: 0.86em;
+  margin-right: 0.42em;
+  vertical-align: -0.04em;
+  background: var(--highlight);
+  border: 1px solid #ba9225;
+}
+.modes svg {
+  width: min(120px, 88%);
+  height: auto;
+  background: white;
+}
+.modes label {
+  grid-template-columns: minmax(0, 1fr);
+}

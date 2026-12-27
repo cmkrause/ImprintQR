@@ -11,6 +11,8 @@ import {
   QRResult,
 } from "imprintqr";
 
+import { samples } from "./samples";
+
 interface EditorLine {
   id: string;
   text: string;
@@ -404,12 +406,14 @@ export default function Home() {
                 </button>
                 <fieldset className="section">
                   <legend>Text background</legend>
+                  <p className="sample-key">Highlighted areas will be white in your QR code.</p>
                   <div className="modes">
                     {MODES.map((item) => (
                       <label key={item.value} title={item.description}>
                         <input
                           type="radio"
                           name="mode"
+                          aria-description={item.description}
                           value={item.value}
                           checked={mode === item.value}
                           onChange={() => {
@@ -630,28 +634,18 @@ function Icon({ id }: { id: keyof typeof icons }) {
   );
 }
 function Sample({ mode }: { mode: BackgroundMode }) {
+  const rows = samples[mode];
   return (
-    <svg aria-hidden="true" width="70" height="38" viewBox="0 0 35 19" shapeRendering="crispEdges">
-      {Array.from({ length: 665 }, (_, i) =>
-        Math.sin(i * 37 + i * i) > 0 ? (
-          <rect key={i} x={i % 35} y={Math.floor(i / 35)} width="1" height="1" fill="#999" />
-        ) : null,
-      )}
-      <path
-        fill="white"
-        d={
-          mode === "block"
-            ? "M6 2h23v15H6z"
-            : mode === "lines"
-              ? "M6 2h23v8H6zM12 9h11v8H12z"
-              : "M9 2h17v2h3v6h-7v7h-9v-7H6V4h3z"
-        }
-      />
-      <path
-        fill="#202020"
-        d="M10 3h3v1h-2v1h2v3h-3V7h2V6h-2zM14 3h3v1h-2v3h2v1h-3zM18 8V3h3v5h-1V6h-1v2zM19 4v1h1V4zM22 8V3h1l2 3V3h1v5h-1l-2-3v3zM14 11h1l1 2 1-2h1v5h-1v-3l-1 2-1-2v3h-1zM19 11h3v1h-2v1h2v1h-2v1h2v1h-3z"
-        fillRule="evenodd"
-      />
+    <svg aria-hidden="true" viewBox={`0 0 ${rows[0].length} ${rows.length}`} shapeRendering="crispEdges">
+      {["#", "+", "X"].map((pixel) => (
+        <path
+          key={pixel}
+          fill={pixel === "#" ? "#747474" : pixel === "+" ? "var(--highlight)" : "#101010"}
+          d={rows
+            .map((row, y) => [...row].map((cell, x) => (cell === pixel ? `M${x} ${y}h1v1h-1z` : "")).join(""))
+            .join("")}
+        />
+      ))}
     </svg>
   );
 }
