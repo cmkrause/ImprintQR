@@ -1,16 +1,8 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import {
-  BackgroundMode,
-  DestinationMismatchError,
-  UnverifiedDesignError,
-  load,
-  drawResult,
-  generate as generateQR,
-  QRResult,
-} from "imprintqr";
-
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { BackgroundMode } from "imprintqr";
+import type { Job, Reply, Preview, Warning } from "./worker";
 import { samples } from "./samples";
 
 interface EditorLine {
@@ -31,74 +23,151 @@ export default function Home() {
     { id: "sample-2", text: "ME", color: "#202020" },
   ]);
   const [mode, setMode] = useState<BackgroundMode>("outline");
-  const [result, setResult] = useState<QRResult | null>(null);
+  const [result, setResult] = useState<Preview | null>(null);
 
   const [warning, setWarning] = useState<{
     file: File;
-    reason: DestinationMismatchError | UnverifiedDesignError;
+    reason: Warning;
   } | null>(null);
   const [recovered, setRecovered] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const scrollAfterGeneration = useRef(false);
-  const autoStarted = useRef(false);
-
   const [editable, setEditable] = useState(true);
-  const [source, setSource] = useState<QRResult | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [source, setSource] = useState<Pick<
+    Preview,
+    "encoding" | "minVersion" | "maxVersion" | "minErrorCorrection" | "scale" | "border"
+  > | null>(null);
   const [plain, setPlain] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const generate = useCallback(async () => {
-    if (busy) return;
-    setWarning(null);
-    setBusy(true);
+  const worker = useRef<Worker | null>(null);
+  const revision = useRef(0);
+  const pending = useRef(false);
+  const [editing, setEditing] = useState(true);
+  const [checking, setChecking] = useState(false);
+  const ready =
+    url.trim() && (plain || lines.every((line) => line.text.trim() && /^#[a-f0-9]{6}$/i.test(line.color)));
+
+  function run(job: Job) {
+    const id = ++revision.current;
+    if (pending.current) {
+      // A synchronous scan cannot consume a cancellation message until it finishes.
+      worker.current?.terminate();
+      worker.current = null;
+    }
+    pending.current = true;
     setError(null);
-
-    try {
-      const build = source ? source.regenerate.bind(source) : generateQR;
-      setResult(
-        await build({
-          data: url,
-          imprint: plain
-            ? null
-            : {
-                type: "text",
-                text: lines.map((line) => line.text),
-                colors: lines.map((line) => line.color),
-                background: mode,
-              },
-        }),
-      );
-    } catch (caught) {
-      scrollAfterGeneration.current = false;
-      setResult(null);
-      setError(caught instanceof Error ? caught.message : "The QR code could not be generated.");
-    } finally {
+    setBusy(job.kind !== "generate");
+    setChecking(job.kind === "generate");
+    function finish() {
+      pending.current = false;
       setBusy(false);
+      setChecking(false);
     }
-  }, [url, lines, mode, source, plain]);
+    function failed() {
+      if (id !== revision.current) return;
+      worker.current?.terminate();
+      worker.current = null;
+      finish();
+      setResult(null);
+      setError("Studio could not start the QR processor. Reload the page or try a current browser.");
+    }
+    try {
+      const path = document.querySelector<HTMLMetaElement>('meta[name="studio-worker"]')!.content;
+      const thread = (worker.current ??= new Worker(path));
+      thread.onerror = thread.onmessageerror = failed;
+      thread.onmessage = ({ data }: MessageEvent<Reply>) => {
+        if (data.id !== revision.current || data.id !== id) {
+          if (worker.current === thread && data.id === id) pending.current = false;
+          if ("preview" in data) data.preview.image.close();
+          return;
+        }
+        finish();
+        if ("error" in data) {
+          if (job.kind === "open" && data.warning) setWarning({ file: job.file, reason: data.warning });
+          else setError(data.error);
+        } else if ("blob" in data && job.kind === "export") {
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(data.blob);
+          link.download = "imprintqr." + job.format;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        } else if ("preview" in data) {
+          const qr = data.preview;
+          if (job.kind === "open") {
+            const { encoding, minVersion, maxVersion, minErrorCorrection, scale, border } = qr;
+            setSource({ encoding, minVersion, maxVersion, minErrorCorrection, scale, border });
+            setRecovered(job.allowUnverified);
+            setUrl(qr.data);
+            setPlain(!qr.imprint);
+            const i = qr.imprint;
+            if (i) {
+              setMode(i.background);
+              setLines(i.text.map((text, k) => ({ id: "opened-" + k, text, color: i.colors[k] })));
+            }
+          }
+          setResult(qr);
+        }
+      };
+      thread.postMessage({ id, job });
+    } catch {
+      failed();
+    }
+  }
 
-  useEffect(() => {
-    if (result && canvasRef.current) {
-      drawResult(canvasRef.current, result);
-      if (scrollAfterGeneration.current && matchMedia("(max-width: 850px)").matches)
-        preview.current?.scrollIntoView({ block: "nearest" });
-      scrollAfterGeneration.current = false;
-    }
+  useEffect(
+    () => () => {
+      worker.current?.terminate();
+      worker.current = null;
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    if (!result || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    canvas.width = result.image.width;
+    canvas.height = result.image.height;
+    canvas.getContext("2d")!.drawImage(result.image, 0, 0);
+    return () => result.image.close();
   }, [result]);
-  useEffect(() => {
-    if (!autoStarted.current) {
-      autoStarted.current = true;
-      void generate();
-    }
-  }, [generate]);
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!busy) {
-      scrollAfterGeneration.current = true;
-      void generate();
-    }
+  useEffect(() => {
+    if (!editing || !ready) return;
+    const token = revision.current;
+    const timer = setTimeout(
+      () => {
+        if (token !== revision.current) return;
+        run({
+          kind: "generate",
+          options: {
+            ...source,
+            data: url,
+            imprint: plain
+              ? null
+              : {
+                  type: "text",
+                  text: lines.map((l) => l.text),
+                  colors: lines.map((l) => l.color),
+                  background: mode,
+                },
+          },
+        });
+      },
+      dirty ? 250 : 0,
+    );
+    return () => clearTimeout(timer);
+  }, [editing, ready, url, lines, mode, plain, source, dirty]);
+
+  function openDesign(file: File, allowUnverified = false) {
+    if (busy) return;
+    setEditing(false);
+    setWarning(null);
+    setResult(null);
+    run({ kind: "open", file, allowUnverified });
+  }
+  function download(format: "png" | "svg") {
+    if (result && !busy) run({ kind: "export", format, metadata: editable, revision: result.revision });
   }
   function updateLine(id: string, field: "text" | "color", value: string) {
     setLines((current) => current.map((line) => (line.id === id ? { ...line, [field]: value } : line)));
@@ -112,56 +181,6 @@ export default function Home() {
   function removeLine(id: string) {
     setLines((current) => (current.length === 1 ? current : current.filter((line) => line.id !== id)));
   }
-  async function openDesign(file: File, allowUnverified = false) {
-    setResult(null);
-    setRecovered(false);
-    if (busy) return;
-    setWarning(null);
-    setBusy(true);
-    setError(null);
-
-    try {
-      const qr = await load(file, { allowUnverified });
-      setRecovered(allowUnverified);
-      setSource(qr);
-      setResult(qr);
-      setUrl(qr.data);
-      setPlain(!qr.imprint);
-      const i = qr.imprint;
-      if (i) {
-        setMode(i.background);
-        setLines(i.text.map((text, k) => ({ id: "opened-" + k, text, color: i.colors[k] })));
-      }
-    } catch (e) {
-      if (e instanceof DestinationMismatchError || e instanceof UnverifiedDesignError)
-        setWarning({ file, reason: e });
-      else setError(e instanceof Error ? e.message : "Cannot open this design.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function download(format: "png" | "svg") {
-    if (!result || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const options = { metadata: editable };
-      const blob =
-        format === "png"
-          ? new Blob([await result.toPNG(options)], { type: "image/png" })
-          : new Blob([result.toSVG(options)], { type: "image/svg+xml" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = "imprintqr." + format;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Export failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
   const nextId = useRef(1);
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState("Help");
@@ -172,13 +191,16 @@ export default function Home() {
       return false;
     }
   });
-  const [dirty, setDirty] = useState(false);
+
   const preview = useRef<HTMLElement>(null);
   function show(name: string) {
     setPanel(name);
     dialog.current?.showModal();
   }
   function changed() {
+    ++revision.current;
+    setEditing(true);
+    setChecking(false);
     setResult(null);
     setError(null);
     setWarning(null);
@@ -249,16 +271,16 @@ export default function Home() {
         />
       </header>
       <main>
-        <form onSubmit={submit}>
+        <form onSubmit={(e) => e.preventDefault()}>
           <fieldset disabled={busy}>
             {warning && (
               <div className="import-warning" role="alert">
                 <strong>
-                  {warning.reason instanceof DestinationMismatchError
+                  {warning.reason.decoded !== undefined
                     ? "Import blocked. Destinations differ."
                     : "Original QR could not be verified."}
                 </strong>
-                {warning.reason instanceof DestinationMismatchError && (
+                {warning.reason.decoded !== undefined && (
                   <p>
                     Encoded destination<code>{warning.reason.decoded}</code>
                   </p>
@@ -266,7 +288,7 @@ export default function Home() {
                 <p>
                   Stored destination<code>{warning.reason.stored}</code>
                 </p>
-                {warning.reason instanceof UnverifiedDesignError && (
+                {warning.reason.decoded === undefined && (
                   <>
                     <p>
                       Only continue if you trust these settings. Studio will generate a new QR from the stored
@@ -446,8 +468,13 @@ export default function Home() {
                 </button>
               </p>
             )}
-            <button className="primary generate" disabled={!url.trim()}>
-              {busy ? "Working…" : "Generate QR code"}
+            <button
+              type="button"
+              className="primary generate"
+              disabled={!result}
+              onClick={() => preview.current?.scrollIntoView({ block: "start" })}
+            >
+              {checking ? "Checking…" : "View preview"}
               <Icon id="arrow" />
             </button>
           </fieldset>
@@ -461,7 +488,7 @@ export default function Home() {
           <div className="row">
             <h2>Preview</h2>
             <span role="status">
-              {busy ? (
+              {busy || checking ? (
                 "Working…"
               ) : result ? (
                 <>
@@ -475,14 +502,29 @@ export default function Home() {
             {result ? (
               <canvas ref={canvasRef} aria-label="Generated QR code" />
             ) : (
-              <p>{busy ? "Checking the QR code…" : "Generate a QR code to preview it here."}</p>
+              <p>
+                {busy || checking
+                  ? "Checking the QR code…"
+                  : error || warning
+                    ? "Preview unavailable."
+                    : !url.trim()
+                      ? "Enter a destination to preview your code."
+                      : !ready
+                        ? "Complete each line and color to preview your code."
+                        : "Updating preview…"}
+              </p>
             )}
           </div>
           {result && (
             <>
               <div className="row export">
                 <label title="Save settings inside the image so you can reopen it in Studio.">
-                  <input type="checkbox" checked={editable} onChange={(e) => setEditable(e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    disabled={busy}
+                    checked={editable}
+                    onChange={(e) => setEditable(e.target.checked)}
+                  />
                   Editable file
                 </label>
                 <span>
@@ -574,7 +616,7 @@ export default function Home() {
             <h3>Make a QR code</h3>
             <p>
               Enter a destination, then add the words people will see. Turn off lettering for a standard code.
-              Choose Generate after making changes.
+              The preview updates automatically when you pause typing.
             </p>
             <h3>Choose a background</h3>
             {MODES.map((m) => (

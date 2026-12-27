@@ -115,11 +115,28 @@ with TemporaryDirectory() as directory:
 
         def serve(route):
             name = route.request.url.split("?", 1)[0].split("/")[-1] or "index.html"
-            if name in ["index.html", "main.js", "main.css", "favicon.svg", "logo.svg"]:
+            if name in ["index.html", "main.js", "worker.js", "main.css", "favicon.svg", "logo.svg"]:
                 route.fulfill(path="dist/" + name)
             else:
                 route.abort()
 
+        # Hold a real worker response until the editor has been changed.
+        page.add_init_script("""
+          window.workerCount = 0;
+          window.Worker = class extends Worker {
+            constructor(...args) {
+              super(...args);
+              window.workerCount++;
+              this.addEventListener('message', event => {
+                if (event.data.preview?.data === "outdated") {
+                  event.stopImmediatePropagation();
+                  const receive = this.onmessage;
+                  window.deliverOld = () => receive.call(this, event);
+                }
+              });
+            }
+          };
+        """)
         page.route("**/*", serve)
         page.goto("http://studio.local/ImprintQR/")
         page.wait_for_selector("canvas")
@@ -134,14 +151,26 @@ with TemporaryDirectory() as directory:
         page.get_by_text("Add line", exact=True).click()
         page.get_by_label("Remove line 3").click()
         page.get_by_label("Hex color for line 1").fill("#002255")
-        page.get_by_text("Generate QR code", exact=True).click()
+        page.fill("#destination", "outdated")
+        page.wait_for_function("typeof window.deliverOld === 'function'")
+        assert page.evaluate("window.workerCount") == 1
+        page.fill("#destination", "")
+        page.evaluate("window.deliverOld()")
+        assert not page.locator("canvas").count()
+        assert not page.get_by_text("Download PNG", exact=True).count()
+        for destination in ["new", "newer", "https://latest.example"]:
+            page.fill("#destination", destination)
+        page.wait_for_selector("canvas")
+        page.get_by_text("View preview", exact=True).click()
+        assert page.locator("canvas").bounding_box()["y"] < 844
         for fmt in ("PNG", "SVG"):
             with page.expect_download() as download:
                 page.get_by_text("Download " + fmt, exact=True).click()
-            assert download.value.path().stat().st_size > 0
+            saved_path = root / ("latest." + fmt.lower())
+            download.value.save_as(saved_path)
+            assert qr.load(saved_path).data == destination
         page.get_by_text("Show lettering", exact=True).click()
         page.fill("#destination", "First line\nSecond line")
-        page.get_by_text("Generate QR code", exact=True).click()
         page.wait_for_selector("canvas")
         picker = page.locator("input[type=file]")
         picker.set_input_files(root / "different.svg")

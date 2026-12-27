@@ -64,7 +64,7 @@ if (process.argv[2] === "--check") {
         .map(notice),
     ])
       assert(notices.includes(text));
-    for (const file of studio ? ["main.js"] : ["index.js", "imprintqr.min.js"])
+    for (const file of studio ? ["main.js", "worker.js"] : ["index.js", "imprintqr.min.js"])
       assert(read(dir + "/" + file).startsWith("/*!\n" + notices + "\n*/"));
   }
   console.log("Distribution notices verified");

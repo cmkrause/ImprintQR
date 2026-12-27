@@ -576,7 +576,7 @@ async function run(options: GenerateOptions, scale: number, border: number) {
 }
 
 export function drawResult(
-  canvas: HTMLCanvasElement,
+  canvas: HTMLCanvasElement | OffscreenCanvas,
   result: QRResult,
   scale = result.scale ?? 16,
   border = result.border ?? 4,

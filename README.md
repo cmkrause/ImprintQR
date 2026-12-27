@@ -2,7 +2,7 @@
 
 Create QR codes with lettering people can read before they scan. For example, a code can display **MENU** while a phone reads a restaurant URL. The text is part of the rendered image and can differ from the encoded data.
 
-**Development preview.** Install locally from this repository. Registry releases and a hosted Studio are pending. Test your finished design at its intended size on real devices.
+**Development preview.** Try [ImprintQR Studio](https://cmkrause.github.io/ImprintQR/) or install locally from this repository. Registry releases are pending. Test your finished design at its intended size on real devices.
 
 ## Python
 
@@ -35,7 +35,7 @@ The build emits a typed ES module and a standalone browser script. Copy `javascr
 </script>
 ```
 
-Studio imports the local workspace package. The build embeds the same Tiny5 bitmap used by Python. The checked-in compact font is verified against its [pinned source](assets/fonts/Tiny5/SOURCE.md) at build time. See the [font comparison](experiments/font-review.md). To deploy, select GitHub Actions as the Pages source and manually run **Deploy Studio** on main.
+Studio runs the local workspace package in a Web Worker. It checks the preview after a 250 ms pause in editing and uses the same validated result for downloads. Use a current browser with OffscreenCanvas support. The build embeds the same Tiny5 bitmap used by Python. The checked-in compact font is verified against its [pinned source](assets/fonts/Tiny5/SOURCE.md) at build time. See the [font comparison](experiments/font-review.md). To deploy, select GitHub Actions as the Pages source and push Studio changes to main. **Deploy Studio** can also run manually.
 
 ## Compatibility helpers
 
@@ -83,7 +83,7 @@ See the [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.m
 
 ## Editable designs
 
-In Studio, choose **Open editable PNG or SVG** to regenerate a design. Review the destination, edit it and generate again. To export a plain image, clear **Include editable design information**. Native exports include the destination and settings by default. Anyone with the file can read them. Image optimizers and screenshots can remove this information.
+In Studio, choose **Open editable PNG or SVG** to regenerate a design. Review the destination and edit it to update the preview. To export a plain image, clear **Editable file**. Native exports include the destination and settings by default. Anyone with the file can read them. Image optimizers and screenshots can remove this information.
 
 ```python
 from imprintqr import generate, load, TextImprint
