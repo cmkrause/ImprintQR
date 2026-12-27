@@ -33,6 +33,7 @@ class TestGeneration(unittest.TestCase):
         url = "https://example.com/café/東京"
         qr = generate(url, "CAFE", colors="#0054a4", background="lines")
         self.assertEqual(qr.version, 5)
+        self.assertEqual(set(vars(qr.diagnostics)), {"weakest_margin", "damaged_codewords"})
         self.assertEqual(zxingcpp.read_barcode(qr.image).text, url)
         with self.assertRaises(ValueError):
             generate(url, "A", encoding="invalid")

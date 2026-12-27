@@ -14,6 +14,7 @@ from panel import (
     ProcessPoolExecutor,
 )
 from qrcode.util import pattern_position
+import scoring
 from qrcode.exceptions import DataOverflowError
 import random
 
@@ -86,7 +87,7 @@ def probe(job):
         if center in pattern_position(v):
             for y in range(center - 2, center + 3):
                 for x in range(center - 2, center + 3):
-                    flips += core._is_dark(mat[y][x]) != bool(raw[y][x])
+                    flips += scoring._is_dark(mat[y][x]) != bool(raw[y][x])
                     isolated[y][x] = mat[y][x]
         variants = {"center": mat}
         if ec == "L":

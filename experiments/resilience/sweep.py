@@ -1,3 +1,4 @@
+import scoring
 import base64, json, subprocess, io
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
@@ -78,7 +79,7 @@ def run(c):
     overlay = core._make_text_overlay(
         tuple(core._text_bitmap(t) for t in lines),
         core._normalize_colors(c["colors"], len(lines)),
-        {"block": "box", "lines": "boxes", "outline": "outline"}[c["background"]],
+        c["background"],
     )
     rows = []
     for v, e in sorted({(a["v"], a["ec"]) for a in (p, j)}):
@@ -98,7 +99,7 @@ def run(c):
             images = list(samples(core._render(mat, 8), i))
             js = decode([core._render(mat, 4)] + images, d)
             py = "".join(zx(im, d) for im in [core._render(mat)] + images)
-            rows.append([i, v, e, m, core._mask_penalty(mat), py, js])
+            rows.append([i, v, e, m, scoring._mask_penalty(mat), py, js])
     for a, col in [(p, 5), (j, 6)]:
         valid = [r[3] for r in rows if r[1:3] == [a["v"], a["ec"]] and r[col][0] == "1"]
         assert a["winner"] in valid and (

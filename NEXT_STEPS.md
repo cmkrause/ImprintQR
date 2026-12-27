@@ -22,7 +22,7 @@ Phase 3C.1b added original destination checks, explicit settings-only recovery, 
 - [3E.5c](experiments/destinations/README.md) isolated Unicode interpretation and a legacy reader defect. Test explicit UTF-8 ECI for non-ASCII data in both implementations, with capacity, reserve and mixed-reader regression checks before adoption.
 - [3E.5d](experiments/centered/README.md) supports UTF-8 ECI for non-ASCII byte mode. Centered retries lost reads outside the screen. Keep the native screening panel experimental and movement disabled.
 - [3E.5e](experiments/packages/README.md) tested isolated packages. Recommend a single public ranked path, with fast retained as an internal comparison. The profile decision was implemented in 3E.5f.
-- [3E.5f](experiments/batch/README.md) implemented selection 0.6 and editable format 2. Both libraries and Studio now use one centered, ranked search. Proceed to Studio while waiting for physical tests.
+- [3E.5f](experiments/batch/README.md) implemented selection 0.6. The [prepublication audit](experiments/prepublication.md) standardized editable files on format 1. Both libraries and Studio now use one centered, ranked search. Proceed to Studio while waiting for physical tests.
 - **3E.6** Physical validation when a printer is available. Include readability and scan distance, especially on designs where the grid grew.
 
 1. **Phase 4 — Studio and documentation.** Prototype generation and export in a persistent Web Worker, ignore stale results and verify mobile interaction. Use one automatic Studio path. Add examples and reference pages before deploying Pages when approved.

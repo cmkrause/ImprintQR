@@ -14,7 +14,7 @@ def run(pair):
         overlay = core._make_text_overlay(
             tuple(core._text_bitmap(t) for t in ink.text),
             ink.colors,
-            {"block": "box", "lines": "boxes", "outline": "outline"}[ink.background],
+            ink.background,
         )
         mat = core._candidate_matrix(
             core._encode(c["data"], int(r["version"]), r["ec"], int(r["mask"]), "byte"),

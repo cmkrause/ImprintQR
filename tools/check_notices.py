@@ -15,6 +15,14 @@ with TemporaryDirectory() as folder:
     output = Path(folder)
     run(["python", "-m", "build", "--wheel", "--no-isolation", "--outdir", folder, "python"], check=True)
     with ZipFile(next(output.glob("*.whl"))) as wheel:
+        assert not any("experiments/" in name for name in wheel.namelist())
+        for name in wheel.namelist():
+            if name.endswith(".py"):
+                source = wheel.read(name)
+                assert not any(token in source for token in (
+                    b"_RESILIENCE_PROFILES", b"_degraded_sample", b"_mask_penalty",
+                    b"resilience_score", b"valid_masks",
+                )), name
         meta = next(p for p in wheel.namelist() if p.endswith(".dist-info/METADATA"))
         assert "License-Expression: MIT" in wheel.read(meta).decode()
         assert wheel.read(meta.removesuffix("METADATA")+"licenses/LICENSE").decode().strip() == mit
@@ -23,6 +31,11 @@ with TemporaryDirectory() as folder:
     with tar_open(next(output.glob("*.tgz"))) as tar:
         def member(path):
             return tar.extractfile("package/"+path).read().decode().strip()
+        for name in tar.getnames():
+            assert "experiments/" not in name and not name.endswith(("/ranking.ts", "/ranking.d.ts")), name
+            if name.endswith((".js", ".d.ts")):
+                content = tar.extractfile(name).read()
+                assert b"validMasks" not in content and b"resilienceScore" not in content, name
         assert member("LICENSE") == mit
         assert json.loads(member("package.json"))["license"] == "MIT"
         assert member("dist/Tiny5-OFL.txt") == ofl

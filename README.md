@@ -138,12 +138,10 @@ Python takes positional `data` and `imprint`, then keyword-only options. JavaScr
 
 Supply styling alongside a string or list, or inside the structured imprint. Mixing both forms is an error. When changing the number of lines in a saved design, supply matching colors. Both generate functions accept `scale` and `border`. Scale defaults to 16 pixels per module and border to four modules. Use positive integer scales and borders of at least four. The export limit is 8192 pixels per side.
 
-Results include version, mask, error correction, module count, validation attempts and algorithm version. Python exposes an immutable RGB matrix and JavaScript returns a copy of the flat RGBA pixels. Diagnostics expose `weakest_margin` / `weakestMargin` and `damaged_codewords` / `damagedCodewords`. Ordinary symbols have a null margin. Search stops at the first verified candidate in ranked order, so the verified count is one and the old simulation score is null. PNG and SVG size overrides can fail verification. Regenerate with the new scale and border to search for another mask.
+Results include version, mask, error correction, module count, validation attempts and algorithm version. Python exposes an immutable RGB matrix and JavaScript returns a copy of the flat RGBA pixels. Diagnostics expose `weakest_margin` / `weakestMargin` and `damaged_codewords` / `damagedCodewords`. Ordinary symbols have a null margin. Search stops at the first verified candidate in ranked order. PNG and SVG size overrides can fail verification. Regenerate with the new scale and border to search for another mask.
 
-### Preview migration
+### Selection and editable files
 
-Selection 0.6 uses a single ranked search in Studio and both libraries. Remove the `profile` option from calls. Each candidate must leave at least one spare correctable word per block for imprinted codes. The search prioritizes the weakest block, then fewer damaged words, then the lowest mask number. Editable format 2 drops the profile setting. Format 1 artwork still undergoes the same destination check before regenerating with the current algorithm.
-
-Replace the old top-level `text` with `imprint`, `box` with `block` and `boxes` with `lines`. Read normalized text and colors through the result's imprint. Structured text objects keep the field `text`. Use hexadecimal or RGB colors instead of named colors. Both libraries now use native generation for unlettered designs when no imprint is supplied to `generate`.
+Selection 0.6 prioritizes the weakest correction block, then fewer damaged codewords, then the lowest mask number. Both libraries write and read [editable design format 1](specification/design.md). The format describes how to store settings. The algorithm version records how the QR grid was selected.
 
 The [internal bitmap format](specification/bitmap.md) is versioned independently of Tiny5. See [JSON, PCF and binary benchmarks](experiments/bitmap-formats.md).

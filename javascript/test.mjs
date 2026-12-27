@@ -19,6 +19,11 @@ for (const options of cases) {
 const options = {data:"https://example.com/café/東京", imprint:"CAFE", colors:"#0054a4", background:"lines"};
 const byte = await generate(options);
 assert.equal(byte.version,5);
+assert.deepEqual(Object.keys(byte.diagnostics).sort(),["damagedCodewords","weakestMargin"]);
+const settings=JSON.parse(Buffer.from(byte.toSVG().match(/<metadata id="imprintqr">([^<]+)/)[1],"base64").toString());
+assert.equal(settings.formatVersion,1);
+assert.equal(settings.algorithmVersion,"0.6");
+assert(!("profile" in settings));
 assert.deepEqual(byte, await generate({...options,encoding:"byte"}));
 for (const invalid of [{data:""}, {colors:[]}, {encoding:"invalid"}, {profile:"fast"}])
   await assert.rejects(generate({...options,...invalid}));

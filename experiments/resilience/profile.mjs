@@ -1,9 +1,9 @@
-// Evaluate the production JavaScript stresses independently of the test images.
+// Evaluate the historical JavaScript stresses independently of the test images.
 import {readFileSync} from "node:fs";
 import {createInterface} from "node:readline";
 import {transformSync} from "esbuild";
 import jsQR from "jsqr";
-import {profiles, sample} from "../../javascript/src/ranking.ts";
+import {profiles, sample} from "./ranking.ts";
 const source = readFileSync("javascript/src/index.ts", "utf8");
 const decoder = source.match(/function decoderImage\([\s\S]*?\n\}/)[0];
 const {decoderImage} = await import("data:text/javascript," + encodeURIComponent(

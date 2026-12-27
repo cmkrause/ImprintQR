@@ -333,7 +333,7 @@ export class QRResult {
     readonly minVersion: number,
     readonly maxVersion: number,
     readonly minErrorCorrection: "H" | "Q" | "M" | "L",
-    readonly diagnostics: Readonly<{ validMasks: number; resilienceScore: number | null; weakestMargin: number | null; damagedCodewords: number }>,
+    readonly diagnostics: Readonly<{ weakestMargin: number | null; damagedCodewords: number }>,
     readonly scale = 16,
     readonly border = 4,
   ) {
@@ -375,7 +375,7 @@ export class QRResult {
     const json = metadata
       ? JSON.stringify({
           format: "imprintqr",
-          formatVersion: 2,
+          formatVersion: 1,
           algorithmVersion: this.algorithmVersion,
           ...this.options(),
           scale,
@@ -450,7 +450,7 @@ async function run(options: GenerateOptions, scale: number, border: number) {
   const imprint = normalize(options);
   const lines = imprint?.text.map((text, i) => ({ text, color: imprint.colors[i] })) ?? [];
   const mode = imprint?.background ?? "block";
-  const finish = (q: Candidate, validMasks = 1, resilienceScore: number | null = null) => {
+  const finish = (q: Candidate) => {
     dimensions(q.moduleCount, scale, border);
     return new QRResult(
       q,
@@ -460,7 +460,7 @@ async function run(options: GenerateOptions, scale: number, border: number) {
       minVersion,
       maxVersion,
       minErrorCorrection,
-      Object.freeze({ validMasks, resilienceScore, weakestMargin: imprint ? q.weakestMargin : null, damagedCodewords: q.damagedCodewords }),
+      Object.freeze({ weakestMargin: imprint ? q.weakestMargin : null, damagedCodewords: q.damagedCodewords }),
       scale,
       border,
     );

@@ -1,5 +1,6 @@
 """Paired development repeats. No holdout inputs."""
 
+import scoring
 from contextlib import redirect_stdout
 import io, json, csv
 from concurrent.futures import ProcessPoolExecutor
@@ -19,7 +20,7 @@ def matrix(i, m):
     overlay = core._make_text_overlay(
         tuple(core._text_bitmap(t) for t in lines),
         core._normalize_colors(c["colors"], len(lines)),
-        {"block": "box", "lines": "boxes", "outline": "outline"}[c["background"]],
+        c["background"],
     )
     raw = core._encode(
         c["data"],
@@ -30,7 +31,7 @@ def matrix(i, m):
     )
     mat = core._candidate_matrix(raw, overlay if m >= 0 else None)
     if m >= 0:
-        assert core._mask_penalty(mat) == int(r["penalty"])
+        assert scoring._mask_penalty(mat) == int(r["penalty"])
     return mat
 
 

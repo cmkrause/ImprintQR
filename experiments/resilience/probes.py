@@ -1,6 +1,7 @@
 """Cache native ranking scores and verify all imprint pixels, including the background."""
 
 import base64, csv, json, subprocess
+import scoring
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 from imprintqr import core
@@ -23,7 +24,7 @@ def probe(args):
     overlay = core._make_text_overlay(
         tuple(core._text_bitmap(t) for t in lines),
         core._normalize_colors(c["colors"], len(lines)),
-        {"block": "box", "lines": "boxes", "outline": "outline"}[c["background"]],
+        c["background"],
     )
     w, h = overlay.foreground.size
     data = c["data"]
@@ -32,7 +33,7 @@ def probe(args):
         v, m = int(r["version"]), int(r["mask"])
         assert int(r["id"]) == c["id"]
         mat = core._candidate_matrix(core._encode(data, v, r["ec"], m, "byte"), overlay)
-        assert core._mask_penalty(mat) == int(r["penalty"])
+        assert scoring._mask_penalty(mat) == int(r["penalty"])
         n = len(mat)
         for y in range(h):
             for x in range(w):
@@ -52,7 +53,7 @@ def probe(args):
                 flush=True,
             )
         if r["zx"][0] == "1":
-            py = core._rank([(m, core._render(mat), mat)], data)[1]
+            py = scoring._rank([(m, core._render(mat), mat)], data)[1]
         if r["jsqr"][0] == "1":
             js = int(node.stdout.readline())
         out.append([c["id"], m, py, js])

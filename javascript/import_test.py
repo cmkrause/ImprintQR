@@ -19,24 +19,35 @@ with TemporaryDirectory() as directory:
     svg = q.to_svg()
     saved = re.search(r'<metadata id="imprintqr">(.+?)</metadata>', svg)[1]
     settings = json.loads(base64.b64decode(saved))
-    assert settings["formatVersion"] == 2 and settings["algorithmVersion"] == "0.6"
+    assert settings["formatVersion"] == 1 and settings["algorithmVersion"] == "0.6"
     assert "profile" not in settings
-    for revision in (1, 3):
-        previous = dict(settings, formatVersion=revision, algorithmVersion="0.5", profile="fast")
-        encoded = base64.b64encode(json.dumps(previous).encode()).decode()
-        file = root / f"revision{revision}.svg"
-        file.write_text(svg.replace(saved, encoded))
-        if revision == 1:
-            restored = qr.load(file)
-            assert restored.data == q.data and restored.algorithm_version == "0.6"
-            assert not hasattr(restored, "profile")
-        else:
+    unsupported = dict(settings, formatVersion=2)
+    encoded = base64.b64encode(json.dumps(unsupported).encode()).decode()
+    (root / "unsupported.svg").write_text(svg.replace(saved, encoded))
+    info = PngInfo()
+    info.add_itxt("ImprintQR", json.dumps(unsupported))
+    q.image.save(root / "unsupported.png", pnginfo=info)
+    for ext in ("png", "svg"):
+        for allow in (False, True):
             try:
-                qr.load(file)
-            except qr.InvalidOptionError:
-                pass
+                qr.load(root / f"unsupported.{ext}", allow_unverified=allow)
+            except qr.InvalidOptionError as error:
+                assert "version 1" in str(error)
             else:
-                raise AssertionError("Unknown revision accepted")
+                raise AssertionError("Unsupported design format accepted")
+    for name, invalid in [
+        ("extra-field", dict(settings, unexpected=True)),
+        ("missing-field", {k: v for k, v in settings.items() if k != "algorithmVersion"}),
+    ]:
+        encoded = base64.b64encode(json.dumps(invalid).encode()).decode()
+        file = root / f"{name}.svg"
+        file.write_text(svg.replace(saved, encoded))
+        try:
+            qr.load(file)
+        except qr.InvalidOptionError as error:
+            assert "settings" in str(error)
+        else:
+            raise AssertionError("Invalid settings accepted")
     settings["data"] = "https://stored.example"
     text = json.dumps(settings)
     info = PngInfo()
@@ -80,15 +91,11 @@ with TemporaryDirectory() as directory:
       import assert from "node:assert/strict";
       import {readFileSync} from "node:fs";
       const open=(name,allowUnverified=false)=>load(readFileSync(process.argv[1]+"/"+name),{allowUnverified});
-      const old=await open("revision1.svg");
-      assert.equal(old.algorithmVersion,"0.6");
-      assert.equal(old.data,"https://actual.example");
-      assert(!("profile" in old));
-      const next=JSON.parse(atob(old.toSVG().match(/<metadata id="imprintqr">([^<]+)/)[1]));
-      assert.equal(next.formatVersion,2);
-      assert(!("profile" in next));
-      await assert.rejects(open("revision3.svg"));
+      for(const file of ["extra-field.svg","missing-field.svg"])
+        await assert.rejects(open(file), /settings/);
       for(const ext of ["png","svg"]){
+        for(const allow of [true,false])
+          await assert.rejects(open("unsupported."+ext,allow), /version 1/);
         for(const allow of [true,false]) await assert.rejects(open("different."+ext,allow),
           e=>e instanceof DestinationMismatchError && e.decoded==="https://actual.example" && e.stored==="https://stored.example");
         await assert.rejects(open("blank."+ext),UnverifiedDesignError);

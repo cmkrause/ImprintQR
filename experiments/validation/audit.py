@@ -62,7 +62,7 @@ def run(c):
     overlay = core._make_text_overlay(
         tuple(core._text_bitmap(t) for t in lines),
         core._normalize_colors(c["colors"], len(lines)),
-        {"block": "box", "lines": "boxes", "outline": "outline"}[c["background"]],
+        c["background"],
     )
     w, h = overlay.foreground.size
     for engine in ("py", "js"):

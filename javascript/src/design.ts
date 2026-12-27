@@ -180,21 +180,14 @@ export async function settings(file: Blob | Uint8Array, allowUnverified: boolean
   }
   if (found.length !== 1 || found[0].length > 65536) throw new Error("Missing or invalid ImprintQR settings");
   const s = JSON.parse(decoder.decode(found[0]));
-  if (
-    s?.format !== "imprintqr" ||
-    ![1, 2].includes(s.formatVersion) ||
-    ![
-      "data",
-      "imprint",
-      "encoding",
-      "minVersion",
-      "maxVersion",
-      "minErrorCorrection",
-      "border",
-      "scale",
-    ].every((k) => Object.hasOwn(s, k))
-  )
-    throw new Error("Unsupported or incomplete ImprintQR settings");
+  if (s?.format !== "imprintqr" || s.formatVersion !== 1)
+    throw new Error("Unsupported ImprintQR design format (expected version 1)");
+  const fields = [
+    "format", "formatVersion", "algorithmVersion", "data", "imprint",
+    "encoding", "minVersion", "maxVersion", "minErrorCorrection", "border", "scale",
+  ];
+  if (Object.keys(s).length !== fields.length || !fields.every((key) => Object.hasOwn(s, key)))
+    throw new Error("Unexpected or missing ImprintQR settings");
   if (typeof s.data !== "string" || !s.data.trim()) throw new Error("Invalid destination");
   const { rgba, side } = await artwork();
   const { default: jsQR } = await import("jsqr");

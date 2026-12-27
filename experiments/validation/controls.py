@@ -3,6 +3,7 @@
 from audit import root, folder, cases, Image, csv, core
 from pyzbar.pyzbar import decode, ZBarSymbol
 from qrcode.util import pattern_position
+import scoring
 
 
 def status(im, d):
@@ -29,7 +30,7 @@ with (root / "controls.csv").open("w") as f:
         ).convert("RGB")
         centers = pattern_position(v)
         flips = sum(
-            core._is_dark(grid.getpixel((x, y))) != bool(raw[y][x])
+            scoring._is_dark(grid.getpixel((x, y))) != bool(raw[y][x])
             for a in centers
             for b in centers
             if (a, b) not in [(6, 6), (6, n - 7), (n - 7, 6)]

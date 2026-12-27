@@ -1,4 +1,4 @@
-# Editable design format 2
+# Editable design format 1
 
 Native PNG and SVG exports embed one UTF-8 JSON object unless metadata is disabled. No sidecar, rendered matrix, selected version, mask, score or search history is stored. The visible image is the record of the exact pattern.
 
@@ -11,7 +11,7 @@ Example settings
 ```json
 {
   "format": "imprintqr",
-  "formatVersion": 2,
+  "formatVersion": 1,
   "algorithmVersion": "0.6",
   "data": "https://example.com",
   "imprint": {
@@ -31,11 +31,11 @@ Example settings
 }
 ```
 
-Readers accept revisions 1 and 2. Revision 1 profiles are ignored during regeneration. Both revisions require the original destination verification described below. New exports always use revision 2 and omit the former profile field.
+Both libraries write and read version 1. Use exactly the top-level fields shown above. Unsupported versions and missing or additional top-level fields are rejected even when recovering unverified settings. The format version is independent of algorithm and font revisions.
 
 Use null for an absent imprint. Imprint colors are normalized six-digit hexadecimal, one per line. The algorithm revision records the exporter’s selection rules. It never forces a historical implementation. Loading can fail when a decoder cannot validate the requested design under its original constraints.
 
-The optional fontVersion field records the Tiny5 revision used to create the export. Older files without it remain readable. Reopening always uses the currently bundled font.
+The fontVersion field records the Tiny5 revision used to create the export. Reopening always uses the currently bundled font.
 
 ## Import verification
 

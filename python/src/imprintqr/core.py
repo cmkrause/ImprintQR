@@ -23,19 +23,6 @@ from PIL import Image, ImageColor, ImageFilter
 
 _EC_LEVELS = ("H", "Q", "M", "L")
 
-# Each profile approximates a progressively more difficult camera/print sample.
-# The score is deliberately deterministic so regenerating from a CSV selects the
-# same mask. Values are (pixels per module, Gaussian blur radius, rotation).
-_RESILIENCE_PROFILES = (
-    (5, 0.30, 0.25),
-    (4, 0.45, -0.40),
-    (3, 0.60, 0.65),
-    (2, 0.20, -0.35),
-    (2, 0.50, 0.70),
-    (2, 0.70, -0.80),
-)
-
-
 ALGORITHM_VERSION = "0.6"
 
 
@@ -105,8 +92,6 @@ def _size(scale, border, n=177):
 
 @dataclass(frozen=True)
 class Diagnostics:
-    valid_masks: int
-    resilience_score: int | None
     weakest_margin: int | None = None
     damaged_codewords: int = 0
 
@@ -192,7 +177,7 @@ class QRResult:
         return json.dumps(
             dict(
                 format="imprintqr",
-                formatVersion=2,
+                formatVersion=1,
                 algorithmVersion=self.algorithm_version,
                 data=self.data,
                 imprint=imprint,
@@ -217,7 +202,7 @@ class QRResult:
         image = _render(self.matrix, scale, border)
         info = PngInfo()
         if metadata:
-            info.add_itxt("ImprintQR", self._settings(scale or self.scale, border or self.border))
+            info.add_itxt("ImprintQR", self._settings(scale, border))
         image.save(out, "PNG", pnginfo=info)
         image.close()
         out.seek(0)
@@ -305,10 +290,20 @@ def load(path, *, allow_unverified=False):
         raise InvalidOptionError("Missing or invalid ImprintQR settings")
     try:
         s = json.loads(settings[0])
-        if not isinstance(s, dict) or type(s.get("imprint")) not in (dict, type(None)):
+        if (
+            not isinstance(s, dict)
+            or s.get("format") != "imprintqr"
+            or type(s.get("formatVersion")) is not int
+            or s["formatVersion"] != 1
+        ):
+            raise InvalidOptionError("Unsupported ImprintQR design format (expected version 1)")
+        if s.keys() != {
+            "format", "formatVersion", "algorithmVersion", "data", "imprint",
+            "encoding", "minVersion", "maxVersion", "minErrorCorrection", "border", "scale",
+        }:
+            raise InvalidOptionError("Unexpected or missing ImprintQR settings")
+        if type(s["imprint"]) not in (dict, type(None)):
             raise InvalidOptionError("Invalid imprint")
-        if s["format"] != "imprintqr" or type(s["formatVersion"]) is not int or s["formatVersion"] not in (1, 2):
-            raise InvalidOptionError("Unsupported design format")
         i = s["imprint"]
         if i is not None:
             if i["type"] != "text" or i["font"] != "Tiny5":
@@ -331,7 +326,7 @@ def load(path, *, allow_unverified=False):
 
 
 @dataclass(frozen=True)
-class _BDFGlyph:
+class _Glyph:
     width: int
     height: int
     x_offset: int
@@ -361,7 +356,7 @@ def _font_version():
 
 # Tiny5 Project Authors, SIL OFL 1.1. See assets/fonts/Tiny5/SOURCE.md.
 @lru_cache(maxsize=1)
-def _load_tiny5_bdf() -> dict[str, _BDFGlyph]:
+def _load_tiny5() -> dict[str, _Glyph]:
     """Expand the packed BDF rows with the original advance and offsets."""
     packed = _bitmap_resource()
     glyphs = {}
@@ -370,14 +365,14 @@ def _load_tiny5_bdf() -> dict[str, _BDFGlyph]:
             tuple(bool(value & (1 << (width - 1 - column))) for column in range(width))
             for value in bits
         )
-        glyphs[chr(code)] = _BDFGlyph(width, len(rows), x, y, advance, rows)
+        glyphs[chr(code)] = _Glyph(width, len(rows), x, y, advance, rows)
     return glyphs
 
 
 def _text_bitmap(text: str) -> Image.Image:
     """Lay out the exact Tiny5 BDF pixels and their native advance widths."""
-    font = _load_tiny5_bdf()
-    positioned: list[tuple[_BDFGlyph, int]] = []
+    font = _load_tiny5()
+    positioned: list[tuple[_Glyph, int]] = []
     pen_x = 0
     unsupported = []
     for character in text:
@@ -489,9 +484,9 @@ def _make_text_overlay(
                     destination[line_x + x, line_y + y] = color
         line_y += pixels_image.height + 1
 
-    if background == "box":
+    if background == "block":
         white_area = Image.new("L", overlay_size, 255)
-    elif background == "boxes":
+    elif background == "lines":
         white_area = Image.new("L", overlay_size, 0)
         for line_x, line_y, line_width, line_height, _ in line_bounds:
             line_box = Image.new("L", (line_width + 2, line_height + 2), 255)
@@ -559,102 +554,6 @@ def _decodes_exactly(image: Image.Image, expected: str) -> bool:
         image, formats=zxingcpp.BarcodeFormat.QRCode, text_mode=zxingcpp.TextMode.Plain
     )
     return result is not None and result.text == expected
-
-
-def _degraded_sample(
-    image: Image.Image,
-    module_count: int,
-    pixels_per_module: int,
-    blur_radius: float,
-    rotation_degrees: float,
-) -> Image.Image:
-    """Approximate a mildly blurred, lower-resolution camera sample."""
-    total_modules = module_count + 8  # four-module quiet zone on every side
-    side = total_modules * pixels_per_module
-    sample = image.resize((side, side), Image.Resampling.LANCZOS)
-    if rotation_degrees:
-        sample = sample.rotate(
-            rotation_degrees,
-            resample=Image.Resampling.BILINEAR,
-            expand=False,
-            fillcolor="white",
-        )
-    if blur_radius:
-        sample = sample.filter(ImageFilter.GaussianBlur(blur_radius))
-    return sample
-
-
-def _rank(candidates, data):
-    """Visit better tie-breaks first so equal upper bounds can be pruned."""
-    ordered = sorted(candidates, key=lambda item: (_mask_penalty(item[2]), item[0]))
-    best = -1
-    for mask, image, matrix in ordered:
-        score = 0
-        for weight in range(len(_RESILIENCE_PROFILES), 0, -1):
-            if score + weight * (weight + 1) // 2 <= best:
-                break
-            sample = _degraded_sample(image, len(matrix), *_RESILIENCE_PROFILES[weight - 1])
-            if _decodes_exactly(sample, data):
-                score += weight
-        if score > best:
-            best, winner = score, (mask, image)
-        if best == 21:
-            break
-    return winner[0], best
-
-
-def _is_dark(value: tuple[int, int, int]) -> bool:
-    red, green, blue = value
-    return 299 * red + 587 * green + 114 * blue < 128_000
-
-
-def _mask_penalty(matrix: Sequence[Sequence[tuple[int, int, int]]]) -> int:
-    """Calculate the QR mask-pattern penalty after applying the text overlay.
-
-    This follows the four QR mask-evaluation rules and is used only to break
-    ties between candidates with the same degraded-image score.
-    """
-    dark = [[_is_dark(value) for value in row] for row in matrix]
-    size = len(dark)
-    penalty = 0
-
-    # Rule 1: runs of five or more equal modules in rows and columns.
-    for sequence in list(dark) + [list(column) for column in zip(*dark)]:
-        run_value = sequence[0]
-        run_length = 1
-        for value in sequence[1:]:
-            if value == run_value:
-                run_length += 1
-            else:
-                if run_length >= 5:
-                    penalty += 3 + run_length - 5
-                run_value = value
-                run_length = 1
-        if run_length >= 5:
-            penalty += 3 + run_length - 5
-
-    # Rule 2: monochrome 2-by-2 blocks.
-    for y in range(size - 1):
-        for x in range(size - 1):
-            value = dark[y][x]
-            if dark[y][x + 1] == value and dark[y + 1][x] == value and dark[y + 1][x + 1] == value:
-                penalty += 3
-
-    # Rule 3: finder-like 1:1:3:1:1 patterns with four light modules before
-    # or after. The two 11-module patterns cover both orientations.
-    finder_patterns = (
-        (True, False, True, True, True, False, True, False, False, False, False),
-        (False, False, False, False, True, False, True, True, True, False, True),
-    )
-    for sequence in list(dark) + [list(column) for column in zip(*dark)]:
-        for start in range(size - 10):
-            if tuple(sequence[start : start + 11]) in finder_patterns:
-                penalty += 40
-
-    # Rule 4: distance from a 50/50 dark-light balance, in 5% steps.
-    dark_count = sum(sum(row) for row in dark)
-    penalty += int(abs(100 * dark_count / (size * size) - 50) // 5) * 10
-    return penalty
 
 
 def _encode(data, version, error, mask, encoding):
@@ -772,7 +671,7 @@ def generate(
         overlay = _make_text_overlay(
             tuple(_text_bitmap(t) for t in imprint.text),
             imprint.colors,
-            {"block": "box", "lines": "boxes", "outline": "outline"}[imprint.background],
+            imprint.background,
         )
         min_fit = (max(overlay.foreground.size) - 17 + 3) // 4
         if min_fit > max_version:
@@ -785,7 +684,7 @@ def generate(
         return QRResult(
             tuple(map(tuple, matrix)), data, imprint, version, error, mask, attempts,
             encoding, min_version, max_version, min_error_correction,
-            Diagnostics(1, None, margin if imprint else None, words), scale, border,
+            Diagnostics(margin if imprint else None, words), scale, border,
         )
 
     # Anchor recovery at the first level that passes the original clean check.

@@ -1,6 +1,7 @@
 """Phase 3E.4a. Replay development outcomes against ideal binary damage."""
 
 import csv, json
+import scoring
 from pathlib import Path
 from collections import Counter
 from itertools import combinations
@@ -39,7 +40,7 @@ def measure(c, r, overlay):
     q.add_data(util.QRData(c["data"].encode(), mode=util.MODE_8BIT_BYTE))
     q.make(fit=False)
     mat = core._candidate_matrix(q.modules, overlay)
-    assert core._mask_penalty(mat) == int(r["penalty"])
+    assert scoring._mask_penalty(mat) == int(r["penalty"])
     blocks = base.rs_blocks(v, ec)
     lengths = [b.data_count for b in blocks]
     parity = [b.total_count - b.data_count for b in blocks]
@@ -64,7 +65,7 @@ def measure(c, r, overlay):
         (y, x)
         for y, row in enumerate(mat)
         for x, rgb in enumerate(row)
-        if core._is_dark(rgb) != q.modules[y][x]
+        if scoring._is_dark(rgb) != q.modules[y][x]
     }
     # Separate central alignment patterns from other reserved cells.
     centers = util.pattern_position(v)
@@ -164,7 +165,7 @@ if __name__ == "__main__":
         overlay = core._make_text_overlay(
             tuple(core._text_bitmap(t) for t in lines),
             core._normalize_colors(c["colors"], len(lines)),
-            {"block": "box", "lines": "boxes", "outline": "outline"}[c["background"]],
+            c["background"],
         )
         g = masks[i * 8 : i * 8 + 8]
         for m, r in enumerate(g):

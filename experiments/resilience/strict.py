@@ -1,6 +1,7 @@
 """Phase 3E.4c.2 development experiment. Run from repository root."""
 
 import csv, json, io
+import scoring
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image
 from structure import measure, root
@@ -36,7 +37,7 @@ def test(c):
     overlay = core._make_text_overlay(
         tuple(core._text_bitmap(t) for t in ink.text),
         ink.colors,
-        {"block": "box", "lines": "boxes", "outline": "outline"}[ink.background],
+        ink.background,
     )
     out = []
     for v in range(v0, min(40, v0 + 3) + 1):
@@ -55,7 +56,7 @@ def test(c):
                 mat = core._candidate_matrix(raw, overlay)
                 if v == v0:
                     r = original[8 * i + m]
-                    assert int(r["penalty"]) == core._mask_penalty(mat)
+                    assert int(r["penalty"]) == scoring._mask_penalty(mat)
                 else:
                     r = measure(
                         c,
@@ -64,7 +65,7 @@ def test(c):
                             version=v,
                             ec=ec,
                             mask=m,
-                            penalty=core._mask_penalty(mat),
+                            penalty=scoring._mask_penalty(mat),
                         ),
                         overlay,
                     )

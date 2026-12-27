@@ -55,3 +55,4 @@ export function sample(src: Uint8ClampedArray, side: number, sigma: number, degr
   }
   return rotated;
 }
+
