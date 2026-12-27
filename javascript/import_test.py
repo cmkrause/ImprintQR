@@ -115,13 +115,33 @@ with TemporaryDirectory() as directory:
 
         def serve(route):
             name = route.request.url.split("/")[-1] or "index.html"
-            if name in ["index.html", "main.js", "main.css", "favicon.svg"]:
+            if name in ["index.html", "main.js", "main.css", "favicon.svg", "logo.svg"]:
                 route.fulfill(path="dist/" + name)
             else:
                 route.abort()
 
         page.route("**/*", serve)
-        page.goto("http://studio.local/")
+        page.goto("http://studio.local/ImprintQR/")
+        page.wait_for_selector("canvas")
+        assert page.locator("dl").count() == 0
+        page.get_by_label("Settings", exact=True).click()
+        page.get_by_text("Show technical details", exact=True).click()
+        page.keyboard.press("Escape")
+        page.reload()
+        page.get_by_text("QR version", exact=True).wait_for()
+        page.get_by_label("Move line 1 down").click()
+        assert page.get_by_label("Line 1", exact=True).input_value() == "ME"
+        page.get_by_text("Add line", exact=True).click()
+        page.get_by_label("Remove line 3").click()
+        page.get_by_label("Hex color for line 1").fill("#002255")
+        page.get_by_text("Generate QR code", exact=True).click()
+        for fmt in ("PNG", "SVG"):
+            with page.expect_download() as download:
+                page.get_by_text("Download " + fmt, exact=True).click()
+            assert download.value.path().stat().st_size > 0
+        page.get_by_text("Show lettering", exact=True).click()
+        page.fill("#destination", "First line\nSecond line")
+        page.get_by_text("Generate QR code", exact=True).click()
         page.wait_for_selector("canvas")
         picker = page.locator("input[type=file]")
         picker.set_input_files(root / "different.svg")

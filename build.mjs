@@ -17,6 +17,7 @@ compile("--noEmit","--jsx","react-jsx","website/main.tsx");
 mkdirSync("dist",{recursive:true});
 const site = await build({metafile:true,entryPoints:["website/main.tsx"],bundle:true,minify:true,jsx:"automatic",outfile:"dist/main.js"});
 copyFileSync("website/favicon.svg","dist/favicon.svg");
+copyFileSync("website/logo.svg","dist/logo.svg");
 for (const dir of ["dist","javascript/dist"]) copyFileSync(assets+"Tiny5-OFL.txt",dir+"/Tiny5-OFL.txt");
 writeFileSync("dist/index.html", readFileSync("website/index.html","utf8").replace("main.tsx","main.js").replace("</head>",'<link rel="stylesheet" href="./main.css"></head>'));
 applyNotices("javascript/dist",["index.js","imprintqr.min.js"],Object.keys(library.metafile.inputs));
