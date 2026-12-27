@@ -8,6 +8,12 @@ Phase 3C.1b added original destination checks, explicit settings-only recovery, 
 
 [Phase 3D](experiments/package-validation.md) verified local packages, byte grids, Unicode and independent decoding. Follow up on hosted CI results. The simulated comparison did not establish a scan advantage for resilient mode.
 
+[Phases 3E.1–3](experiments/resilience/README.md) measured the mask-selection ceiling. Keep Studio and releases queued while evaluating resilience.
+
+- **3E.4** Compare changed modules, affected codewords and weakest correction-block margin against fast and penalty. Test reranking a shortlist with varied stresses. Track generation time, both decoders, both size regimes and case 78. Only explore other levels if mask ranking falls short and fixed-size tests support it.
+- **3E.5** Freeze one candidate and the evaluation before using the 72 reserved designs once. Target at least 10% relative failure reduction versus fast per cross-decoder direction, no clean regressions and report uncertainty. Add a fresh decoder if feasible. Inconclusive evidence warrants more independent cases before claiming an advantage.
+- **3E.6** Physical validation when a printer is available.
+
 1. **Phase 4 — Studio and documentation.** Verify mobile interaction, add worked examples and reference pages, then deploy Pages when approved.
 2. **Phase 5 — Release.** Recheck release notices, set up trusted publishing, tag releases and add citation metadata.
 
