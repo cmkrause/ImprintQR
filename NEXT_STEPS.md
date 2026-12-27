@@ -17,7 +17,8 @@ Phase 3C.1b added original destination checks, explicit settings-only recovery, 
 - [3E.4c.3](experiments/resilience/production.md) implemented independent selection and export verification.
 - [3E.4c.4](experiments/performance/README.md) benchmarked both profiles and retained strict validation. Keep the one-word reserve, artwork and bounded recovery fixed. Defer alternate levels unless new evidence warrants them.
 - [3E.5](experiments/validation/README.md) completed the frozen run. Both strict modes passed clean checks with the two primary decoders. Ranking had mixed results. The 72 cases are now historical.
-- **3E.5a** Investigate the two supplementary ZBar misses on new diagnostic designs. Preserve lettering and check additional readers. Reserve fresh independent cases for any revised candidate.
+- [3E.5a](experiments/compatibility/README.md) found clean alternatives for both ZBar misses and six related cases across 12 reader configurations. The adaptive search is diagnostic only.
+- **3E.5b** Compare centered masks with small whole-imprint offsets on varied development designs. Measure exact payloads, visual centering, fixed-size degradation, runtime and Unicode handling. Keep the full imprint and reserve. Freeze a portable rule before testing fresh cases. Defer profile consolidation until then.
 - **3E.6** Physical validation when a printer is available. Include readability and scan distance, especially on designs where the grid grew.
 
 1. **Phase 4 — Studio and documentation.** Prototype generation and export in a persistent Web Worker, ignore stale results and verify mobile interaction. Use one automatic Studio path. Decide whether to retain both API profiles before publication. Add examples and reference pages before deploying Pages when approved.
