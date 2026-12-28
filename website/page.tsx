@@ -11,6 +11,7 @@ import {
   validColor,
   type Preferences,
 } from "./preferences";
+import { fileStem, importProblem } from "./files";
 import { samples } from "./samples";
 
 interface EditorLine {
@@ -25,6 +26,11 @@ const MODES: Array<{ value: BackgroundMode; label: string; description: string }
 ];
 
 export default function Home() {
+  const [filename, setFilename] = useState("");
+  const [incoming, setIncoming] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [fileError, setFileError] = useState("");
+  const fileMessage = useRef<HTMLDivElement>(null);
   const [prefs, setPrefs] = useState(readPreferences);
   const [saved, setSaved] = useState(true);
   const [colorDraft, setColorDraft] = useState(prefs.color);
@@ -70,6 +76,8 @@ export default function Home() {
   const ready =
     url.trim() && (plain || lines.every((line) => line.text.trim() && /^#[a-f0-9]{6}$/i.test(line.color)));
 
+  const suggestion = plain ? "imprintqr" : fileStem(lines.map((line) => line.text).join("-"));
+  const stem = fileStem(filename.trim() || suggestion);
   function run(job: Job) {
     const id = ++revision.current;
     if (pending.current) {
@@ -107,17 +115,21 @@ export default function Home() {
         finish();
         if ("error" in data) {
           if (job.kind === "open" && data.warning) setWarning({ file: job.file, reason: data.warning });
+          else if (job.kind === "open") setFileError(importProblem(data.error));
           else setError(data.error);
+          if (job.kind === "open" && !result) setEditing(true);
         } else if ("blob" in data && job.kind === "export") {
           const link = document.createElement("a");
           link.href = URL.createObjectURL(data.blob);
-          link.download = "imprintqr." + job.format;
+          link.download = stem + "." + job.format;
           link.click();
           setTimeout(() => URL.revokeObjectURL(link.href), 30000);
         } else if ("preview" in data) {
           const qr = data.preview;
           if (job.kind === "open") {
             const { encoding, minVersion, maxVersion, minErrorCorrection, scale, border } = qr;
+            setFilename(fileStem(job.file.name));
+            setDirty(false);
             setScale(scale);
             setEditable(prefs.editable);
             setSource({ encoding, minVersion, maxVersion, minErrorCorrection, border });
@@ -125,6 +137,10 @@ export default function Home() {
             setUrl(qr.data);
             setPlain(!qr.imprint);
             const i = qr.imprint;
+            if (!i) {
+              setMode(prefs.background);
+              setLines([{ id: "first", text: "", color: prefs.color }]);
+            }
             if (i) {
               setMode(i.background);
               setLines(i.text.map((text, k) => ({ id: "opened-" + k, text, color: i.colors[k] })));
@@ -183,11 +199,56 @@ export default function Home() {
     return () => clearTimeout(timer);
   }, [editing, ready, url, lines, mode, plain, source, dirty, scale]);
 
+  function requestOpen(files: FileList) {
+    if (busy || dialog.current?.open || !files.length) return;
+    setWarning(null);
+    setFileError("");
+    const file = files[0];
+    if (files.length !== 1) return setFileError("Open one design at a time.");
+    if (!/\.(png|svg)$/i.test(file.name) && !["image/png", "image/svg+xml"].includes(file.type))
+      return setFileError("Choose an editable ImprintQR PNG or SVG file.");
+    if (file.size > 16777216) return setFileError("Choose a PNG or SVG no larger than 16 MiB.");
+    if (!file.size) return setFileError("This file is empty. Choose the original download.");
+    if (dirty) {
+      setIncoming(file);
+      show("Open design");
+    } else openDesign(file);
+  }
+  useEffect(() => {
+    function over(event: DragEvent) {
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      const allowed = !busy && !dialog.current?.open;
+      event.dataTransfer.dropEffect = allowed ? "copy" : "none";
+      setDragging(allowed);
+    }
+    function leave(event: DragEvent) {
+      if (!event.relatedTarget) setDragging(false);
+    }
+    function drop(event: DragEvent) {
+      setDragging(false);
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      requestOpen(event.dataTransfer.files);
+    }
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  });
+  useEffect(() => {
+    if (warning || fileError) fileMessage.current?.focus();
+  }, [warning, fileError]);
+
   function openDesign(file: File, allowUnverified = false) {
     if (busy) return;
     setEditing(false);
     setWarning(null);
-    setResult(null);
+    setFileError("");
     run({ kind: "open", file, allowUnverified });
   }
   function download(format: "png" | "svg") {
@@ -221,12 +282,14 @@ export default function Home() {
     setResult(null);
     setError(null);
     setWarning(null);
+    setFileError("");
     setDirty(true);
   }
   function reset() {
     dialog.current?.close();
     changed();
     setDirty(false);
+    setFilename("");
     setUrl("");
     setSource(null);
     setRecovered(false);
@@ -245,6 +308,7 @@ export default function Home() {
   }
   return (
     <div className="shell">
+      {dragging && <div className="drop-target">Drop one editable PNG or SVG to open</div>}
       <header>
         <button className="brand" onClick={() => show("ImprintQR")} aria-label="Enlarge ImprintQR logo">
           <img src="./logo.svg" width="66" height="66" alt="" />
@@ -282,44 +346,55 @@ export default function Home() {
           type="file"
           accept=".png,.svg"
           onChange={(e) => {
-            const f = e.target.files?.[0];
+            if (e.target.files) requestOpen(e.target.files);
             e.target.value = "";
-            if (f && !busy) void openDesign(f);
           }}
         />
       </header>
       <main>
         <form onSubmit={(e) => e.preventDefault()}>
           <fieldset disabled={busy}>
-            {warning && (
-              <div className="import-warning" role="alert">
-                <strong>
-                  {warning.reason.decoded !== undefined
-                    ? "Import blocked. Destinations differ."
-                    : "Original QR could not be verified."}
-                </strong>
-                {warning.reason.decoded !== undefined && (
-                  <p>
-                    Encoded destination<code>{warning.reason.decoded}</code>
-                  </p>
-                )}
-                <p>
-                  Stored destination<code>{warning.reason.stored}</code>
-                </p>
-                {warning.reason.decoded === undefined && (
-                  <>
-                    <p>
-                      Only continue if you trust these settings. Studio will generate a new QR from the stored
-                      destination.
-                    </p>
-                    <button type="button" onClick={() => void openDesign(warning.file, true)}>
-                      Import unverified settings only
+            {(warning || fileError) && (
+              <div ref={fileMessage} tabIndex={-1}>
+                {fileError && (
+                  <div role="alert" className="import-warning">
+                    {fileError}{" "}
+                    <button type="button" onClick={() => setFileError("")}>
+                      Dismiss
                     </button>
-                  </>
+                  </div>
                 )}
-                <button type="button" onClick={() => setWarning(null)}>
-                  Dismiss
-                </button>
+                {warning && (
+                  <div className="import-warning" role="alert">
+                    <strong>
+                      {warning.reason.decoded !== undefined
+                        ? "Import blocked. Destinations differ."
+                        : "Original QR could not be verified."}
+                    </strong>
+                    {warning.reason.decoded !== undefined && (
+                      <p>
+                        Encoded destination<code>{warning.reason.decoded}</code>
+                      </p>
+                    )}
+                    <p>
+                      Stored destination<code>{warning.reason.stored}</code>
+                    </p>
+                    {warning.reason.decoded === undefined && (
+                      <>
+                        <p>
+                          Only continue if you trust these settings. Studio will generate a new QR from the
+                          stored destination.
+                        </p>
+                        <button type="button" onClick={() => void openDesign(warning.file, true)}>
+                          Import unverified settings only
+                        </button>
+                      </>
+                    )}
+                    <button type="button" onClick={() => setWarning(null)}>
+                      Dismiss
+                    </button>
+                  </div>
+                )}
               </div>
             )}
             {recovered && (
@@ -524,7 +599,7 @@ export default function Home() {
               <p>
                 {busy || checking
                   ? "Checking the QR code…"
-                  : error || warning
+                  : error || warning || fileError
                     ? "Preview unavailable."
                     : !url.trim()
                       ? "Enter a destination to preview your code."
@@ -568,6 +643,19 @@ export default function Home() {
                     })}
                 </select>
               </div>
+              <label className="file-name">
+                File name
+                <input
+                  disabled={busy}
+                  placeholder={suggestion}
+                  value={filename}
+                  maxLength={80}
+                  onChange={(e) => setFilename(e.target.value)}
+                  onBlur={() => {
+                    if (filename) setFilename(stem);
+                  }}
+                />
+              </label>
               <div className="downloads">
                 {(["png", "svg"] as const).map((fmt) => (
                   <button key={fmt} disabled={busy} onClick={() => download(fmt)}>
@@ -576,6 +664,11 @@ export default function Home() {
                   </button>
                 ))}
               </div>
+              <p className="save-note">
+                {editable
+                  ? "Includes settings so you can reopen this design."
+                  : "Image only. Studio cannot reopen it for editing."}
+              </p>
               {prefs.details && (
                 <dl>
                   {Object.entries({
@@ -609,7 +702,13 @@ export default function Home() {
           <a href="./THIRD_PARTY_NOTICES.txt">Credits</a>
         </div>
       </footer>
-      <dialog ref={dialog} aria-labelledby="dialog-title">
+      <dialog
+        onClose={() => {
+          if (!dialog.current?.open) setIncoming(null);
+        }}
+        ref={dialog}
+        aria-labelledby="dialog-title"
+      >
         <div className="row">
           <h2 id="dialog-title">{panel}</h2>
           <button aria-label="Close" onClick={() => dialog.current?.close()}>
@@ -717,6 +816,25 @@ export default function Home() {
               Scan the logo to read the text <strong>ImprintQR</strong>.
             </p>
           </>
+        ) : panel === "Open design" && incoming ? (
+          <>
+            <p>
+              Replace your edits with <strong className="incoming">{incoming.name}</strong>? Download the
+              current design first to keep a copy.
+            </p>
+            <div className="row">
+              <button onClick={() => dialog.current?.close()}>Cancel</button>
+              <button
+                className="primary"
+                onClick={() => {
+                  dialog.current?.close();
+                  openDesign(incoming);
+                }}
+              >
+                Open file
+              </button>
+            </div>
+          </>
         ) : panel === "New design" ? (
           <>
             <p>Clear this design and start again? Download it first to keep a copy.</p>
@@ -740,7 +858,8 @@ export default function Home() {
             <h3>Save and reopen</h3>
             <p>
               Use PNG for screens or SVG for printing. An editable file includes the destination and design
-              settings. Use Open to recreate it here. Check the destination before sharing.
+              settings. Choose Open or drop one editable PNG or SVG onto Studio (up to 16 MiB). Check the
+              destination before sharing.
             </p>
             <p>
               Studio checks that the generated code decodes in this browser. Test it on your phone at its

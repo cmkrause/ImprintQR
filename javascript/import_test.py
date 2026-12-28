@@ -163,9 +163,13 @@ with TemporaryDirectory() as directory:
         page.wait_for_selector("canvas")
         page.get_by_text("View preview", exact=True).click()
         assert page.locator("canvas").bounding_box()["y"] < 844
+        filename = page.get_by_label("File name", exact=True)
+        assert filename.get_attribute("placeholder") == "ME-SCAN"
+        filename.fill("Class / Week 1.svg")
         for fmt in ("PNG", "SVG"):
             with page.expect_download() as download:
                 page.get_by_text("Download " + fmt, exact=True).click()
+            assert download.value.suggested_filename == "Class-Week-1." + fmt.lower()
             saved_path = root / ("latest." + fmt.lower())
             download.value.save_as(saved_path)
             assert qr.load(saved_path).data == destination
@@ -174,13 +178,22 @@ with TemporaryDirectory() as directory:
         page.wait_for_selector("canvas")
         picker = page.locator("input[type=file]")
         picker.set_input_files(root / "different.svg")
+        page.get_by_text("Cancel", exact=True).click()
+        assert page.input_value("#destination") == "First line\nSecond line"
+        picker.set_input_files(root / "different.svg")
+        page.get_by_text("Open file", exact=True).click()
         page.get_by_text("Import blocked.", exact=False).wait_for()
         assert page.locator("[role=alert] a").count() == 0
         assert page.get_by_text("Import unverified settings only").count() == 0
         assert page.input_value("#destination") != "https://stored.example"
+        with page.expect_download() as prior:
+            page.get_by_text("Download SVG", exact=True).click()
+        prior.value.save_as(root / "prior.svg")
+        assert qr.load(root / "prior.svg").data == "First line\nSecond line"
         picker.set_input_files(root / "blank.png")
+        page.get_by_text("Open file", exact=True).click()
         page.get_by_text("Import unverified settings only").click()
-        page.wait_for_selector("canvas")
+        page.wait_for_function("""document.querySelector("#destination").value === "https://stored.example" """)
         assert page.input_value("#destination") == "https://stored.example"
         assert page.evaluate("document.documentElement.scrollWidth") <= 390
         # Defaults never overwrite an open design.
@@ -208,7 +221,19 @@ with TemporaryDirectory() as directory:
         with Image.open(export.value.path()) as image:
             assert "ImprintQR" not in image.info
             assert image.width == page.locator("canvas").evaluate("c => c.width")
-        picker.set_input_files(root / "latest.svg")
+        picker.set_input_files({
+            "name":"flat.png", "mimeType":"image/png", "buffer":export.value.path().read_bytes()
+        })
+        page.get_by_text("Open file", exact=True).click()
+        page.get_by_text("No editable settings found.", exact=False).wait_for()
+        assert size.input_value() == "24"
+        page.evaluate("""svg => {
+          const dataTransfer = new DataTransfer();
+          dataTransfer.items.add(new File([svg], "latest.svg", {type:"image/svg+xml"}));
+          window.dispatchEvent(new DragEvent("drop",{dataTransfer}));
+        }""", (root / "latest.svg").read_text())
+        page.get_by_text("Open file", exact=True).click()
+        page.wait_for_function('document.querySelector(".file-name input")?.value === "latest"')
         page.wait_for_selector("canvas")
         assert size.input_value() == "16"
         assert page.get_by_label("Hex color for line 1").input_value() == "#002255"

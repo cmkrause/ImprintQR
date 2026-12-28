@@ -624,3 +624,41 @@ dl div {
     width: 100%;
   }
 }
+.drop-target {
+  position: fixed;
+  inset: 12px;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  pointer-events: none;
+  background: #ffffffed;
+  border: 2px dashed var(--ink);
+  border-radius: 12px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.file-name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.file-name input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #bcbcbc;
+  border-radius: 6px;
+  padding: 9px 10px;
+}
+.file-name input::placeholder {
+  color: #646464;
+}
+.save-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 10px 0 0;
+}
+.incoming {
+  overflow-wrap: anywhere;
+}

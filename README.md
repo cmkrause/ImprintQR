@@ -84,7 +84,7 @@ See the [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.m
 
 ## Editable designs
 
-In Studio, choose **Open editable PNG or SVG** to regenerate a design. Review the destination and edit it to update the preview. To export a plain image, clear **Editable file**. Native exports include the destination and settings by default. Anyone with the file can read them. Image optimizers and screenshots can remove this information.
+In Studio, choose **Open** or drop one editable PNG or SVG (up to 16 MiB) into the window. Studio checks the file before replacing the current preview. A blocked import leaves the previous validated design available to download. The file name starts with the imprint text or the opened file name. You can change it before downloading either format. Review the destination and edit it to update the preview. To export a plain image, clear **Editable file**. Native exports include the destination and settings by default. Anyone with the file can read them. Image optimizers and screenshots can remove this information.
 
 ```python
 from imprintqr import generate, load, TextImprint

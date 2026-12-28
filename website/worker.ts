@@ -50,7 +50,8 @@ self.onmessage = async ({ data: { id, job } }: MessageEvent<{ id: number; job: J
       worker.postMessage({ id, blob });
       return;
     }
-    current = undefined;
+    // Keep the validated design exportable until a replacement is ready.
+    if (job.kind === "generate") current = undefined;
     const qr =
       job.kind === "open"
         ? await load(job.file, { allowUnverified: job.allowUnverified })

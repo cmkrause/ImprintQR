@@ -25,7 +25,7 @@ Phase 3C.1b added original destination checks, explicit settings-only recovery, 
 - [3E.5f](experiments/batch/README.md) implemented selection 0.6. The [prepublication audit](experiments/prepublication.md) standardized editable files on format 1. Both libraries and Studio now use one centered, ranked search. Proceed to Studio while waiting for physical tests.
 - **3E.6** Physical validation when a printer is available. Include readability and scan distance, especially on designs where the grid grew.
 
-1. **Phase 4 — Studio and documentation.** 4A and 4B introduced the monochrome Studio layout, scannable header logo, responsive editor and optional technical details. 4C moved live generation, imports, validation and export to a reusable Web Worker with stale-result protection. 4D added persistent preferences and per-design export sizing. Next, refine import and downloads (4E), then add examples and reference pages (4F).
+1. **Phase 4 — Studio and documentation.** 4A and 4B introduced the monochrome Studio layout, scannable header logo, responsive editor and optional technical details. 4C moved live generation, imports, validation and export to a reusable Web Worker with stale-result protection. 4D added persistent preferences and per-design export sizing. 4E added drag-and-drop, replacement confirmation, import recovery and download naming. Next, add examples and reference pages (4F).
 2. **Phase 5 — Release.** Recheck release notices, set up trusted publishing, tag releases and add citation metadata.
 
 Before making scan-quality claims, print the Phase 1 sheet and compare current designs with matching plain controls. Record device, print size, lighting, readability and exact scan results.
