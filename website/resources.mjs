@@ -20,7 +20,7 @@ function page(title, summary, content) {
     "dist/" + title.toLowerCase() + ".html",
     `${head.replace(/<meta\s+name="description"[^>]*>/, '<meta name="description" content="' + esc(summary) + '">')}
   <title>${title} · ImprintQR</title><style>${css}</style></head><body>
-  <header><a class="brand" href="./"><img src="./logo.svg" width="56" height="56" alt="">ImprintQR Studio</a>
+  <header><a class="brand" href="./"><img src="./logo.svg?v=outline" width="56" height="56" alt="">ImprintQR Studio</a>
   <nav aria-label="Resources">${links}</nav></header>
   <main><h1>${title}</h1><p class="intro">${summary}</p>${content}</main>
   <footer><a href="./">← Back to Studio</a><a href="${repo}">GitHub</a><a href="./LICENSE">MIT license</a><a href="./THIRD_PARTY_NOTICES.txt">Credits</a></footer></body></html>`,

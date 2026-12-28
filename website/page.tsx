@@ -341,7 +341,7 @@ export default function Home() {
       {dragging && <div className="drop-target">Drop one editable PNG or SVG to open</div>}
       <header>
         <button className="brand" onClick={() => show("ImprintQR")} aria-label="Enlarge ImprintQR logo">
-          <img src="./logo.svg" width="66" height="66" alt="" />
+          <img src="./logo.svg?v=outline" width="66" height="66" alt="" />
         </button>
         <h1>ImprintQR Studio</h1>
         <nav aria-label="Design actions">
@@ -846,7 +846,7 @@ export default function Home() {
           </div>
         ) : panel === "ImprintQR" ? (
           <>
-            <img className="large" alt="QR code containing the text ImprintQR" src="./logo.svg" />
+            <img className="large" alt="QR code containing the text ImprintQR" src="./logo.svg?v=outline" />
             <p>
               Scan the logo to read the text <strong>ImprintQR</strong>.
             </p>
