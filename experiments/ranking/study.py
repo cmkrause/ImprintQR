@@ -69,23 +69,27 @@ for r in read('alternatives/eligibility.csv'):
     add('control' if keys.index(k)%2 else 'miss', k, int(a['id']),int(a['version']),a['ec'],
         int(r['mask']),int(a['mask']),int(r['margin']),int(r['words']),labels)
 
-names = list(raw and next(iter(groups.values()))[0][-1])
+names = list(next(iter(groups.values()))[0][-1])
 save('features.csv','group key mask '+' '.join(names),raw)
 assert len(groups)==318
 assert len({case(int(k.split('v')[0]))[1] for _,k in groups})==318
 records = []
 for (group,k),opts in groups.items():
     cur = opts[0][1]
-    floor = next(t[2] for t in opts if t[0]==cur)
+    floor, cost = next(t[2:4] for t in opts if t[0]==cur)
     for name in names:
         for direction in (1,-1):
             def rank(t):
                 m,_,margin,words,f=t
                 return (direction*f[name],m!=cur,-margin,words,m)
-            chosen = min((t for t in opts if t[2]>=floor),key=rank)[0]
-            before,after = [outcomes[group,k,m] for m in (cur,chosen)]
-            label = ('min_' if direction==1 else 'max_')+name
-            records.append([group,k,label,cur,chosen,*[int(x) for x in before+after]])
+            for ties in (False, True):
+                pool = [t for t in opts if t[2]>=floor and (not ties or t[3]==cost)]
+                chosen = min(pool,key=rank)[0]
+                before,after = [outcomes[group,k,m] for m in (cur,chosen)]
+                label = ('tie_' if ties else '') + ('min_' if direction==1 else 'max_') + name
+                records.append([group,k,label,cur,chosen,*[int(x) for x in before+after]])
+                if k=='877v7':
+                    print('CASE877',label,chosen,after)
 save('paired.csv','group key rule original chosen g0 a0 g1 a1 new_g0 new_a0 new_g1 new_a1',records)
 
 summary=[]
