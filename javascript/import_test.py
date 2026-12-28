@@ -150,9 +150,12 @@ with TemporaryDirectory() as directory:
         page.reload()
         page.get_by_text("QR version", exact=True).wait_for()
         page.get_by_label("Move line 1 down").click()
+        page.wait_for_function('document.activeElement.getAttribute("aria-label") === "Line 2"')
         assert page.get_by_label("Line 1", exact=True).input_value() == "ME"
         page.get_by_text("Add line", exact=True).click()
         page.get_by_label("Remove line 3").click()
+        page.get_by_label("Hex color for line 1").fill("#00")
+        page.locator("#color-hint").wait_for()
         page.get_by_label("Hex color for line 1").fill("#002255")
         page.fill("#destination", "outdated")
         page.wait_for_function("typeof window.deliverOld === 'function'")
@@ -260,9 +263,16 @@ with TemporaryDirectory() as directory:
             page.goto(f"http://studio.local/ImprintQR/{slug}.html")
             assert page.evaluate("document.documentElement.scrollWidth") <= 390
             assert page.locator('nav [aria-current="page"]').inner_text().lower() == slug
-        page.select_option("select", "lines")
-        assert page.locator("article:visible").count() == 2
-        page.locator("article").filter(has_text="Class check-in").get_by_text("Edit in Studio").click()
+        page.get_by_label("Close-up").check()
+        for mode in ("block", "outline", "lines"):
+            page.get_by_role("radio", name=mode.title()).check()
+            visible = page.locator(".variant:visible")
+            assert visible.count() == 6
+            for card in visible.all():
+                assert card.get_attribute("data-mode") == mode
+                assert card.locator("img").get_attribute("src") == card.locator("[download]").get_attribute("href")
+                assert card.locator(".button").get_attribute("href").endswith("background=" + mode)
+        page.locator("article").filter(has_text="Class check-in").locator(".variant:visible .button").click()
         page.wait_for_selector("canvas")
         assert page.input_value("#destination") == "https://example.com/check-in"
         assert page.get_by_label("Line 1", exact=True).input_value() == "CHECK"

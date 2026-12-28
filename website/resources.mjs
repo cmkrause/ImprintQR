@@ -26,29 +26,61 @@ function page(title, summary, content) {
   <footer><a href="./">← Back to Studio</a><a href="${repo}">GitHub</a><a href="./LICENSE">MIT license</a><a href="./THIRD_PARTY_NOTICES.txt">Credits</a></footer></body></html>`,
   );
 }
+const styles = ["block", "lines", "outline"];
 const cards = [];
-for (const { id, title, data, imprint, colors, background, tip } of examples) {
-  const qr = await generate({ data, imprint, colors, background });
-  const file = id + ".svg";
-  writeFileSync("dist/example-" + file, qr.toSVG());
-  cards.push(`<article data-mode="${background}">
-    <div class="caption"><h2>${esc(title)}</h2><span>${background}</span></div>
-    <img alt="${esc(imprint.join(" "))} QR code" width="224" height="224" src="./example-${file}">
-    <div class="payload">Scans to <code>${esc(data)}</code></div>
-    <p>${esc(tip)}</p><div class="actions"><a class="button" href="./?example=${id}">Edit in Studio</a>
-    <a href="./example-${file}" download="${file}" aria-label="Download ${esc(title)} SVG">Save SVG</a></div></article>`);
+for (const { id, title, data, imprint, colors, tip } of examples) {
+  const versions = [];
+  for (const background of styles) {
+    const qr = await generate({ data, imprint, colors, background });
+    const file = id + "-" + background + ".svg";
+    writeFileSync("dist/example-" + file, qr.toSVG());
+    const side = qr.moduleCount + 2 * qr.border;
+    versions.push(`<div class="variant" data-mode="${background}" ${background === "block" ? "" : "hidden"}>
+      <div class="crop"><img alt="${esc(imprint.join(" "))} with ${background} background" style="--side:${side}" width="224" height="224" src="./example-${file}"></div>
+      <div class="payload">Scans to <code>${esc(data)}</code></div>
+      <p>${esc(tip)}</p>
+      <div class="actions"><a class="button" href="./?example=${id}&amp;background=${background}" aria-label="Edit in Studio — ${esc(title)} (${background})">Edit in Studio</a>
+      <a href="./example-${file}" download="${file}" aria-label="Save SVG — ${esc(title)} (${background})">Save SVG</a></div></div>`);
+  }
+  cards.push(`<article><h2>${esc(title)}</h2>${versions.join("")}</article>`);
 }
 page(
   "Examples",
-  "Pick a design to edit or download an editable SVG. Replace any example.com address with your own before sharing.",
+  "Switch backgrounds to compare the same six designs. Look beside IN on the class check-in code or follow the edges of the Y in TRY.",
   `
-<label class="filter">Text background <select><option value="">All styles</option><option value="block">Block</option><option value="lines">Lines</option><option value="outline">Outline</option></select></label>
+<div class="compare">
+<div class="choices" role="radiogroup" aria-label="Text background">
+${styles.map((mode) => `<label><input type="radio" name="background" value="${mode}" ${mode === "block" ? "checked" : ""}>${mode[0].toUpperCase() + mode.slice(1)}</label>`).join("")}
+</div>
+<label class="zoom"><input type="checkbox"> Close-up</label>
+</div>
+<p class="explain" role="status">Block clears one rectangle around the entire imprint.</p>
+<details class="algorithm"><summary>Why can the QR pattern change?</summary>
+<p>The white background clears QR squares to make room for the letters. Block and Lines clear the same area for a single line. Outline follows the outer edges of the letters, so it can leave more squares untouched.</p>
+<p>ImprintQR checks how many errors each part of the code can still correct. A different background can lead it to choose a different pattern or a larger grid. The destination stays the same. Studio checks that the finished code decodes correctly before you can download it.</p>
+<a href="./guide.html#validation">Validation and print tips</a> · <a href="${repo}/blob/main/specification/algorithm.md">Full algorithm</a></details>
 <section class="gallery" aria-label="Example designs">${cards.join("")}</section>
-<script>const filter=document.querySelector("select");
-function refresh(){for(const card of document.querySelectorAll("article"))card.hidden=!!filter.value&&card.dataset.mode!==filter.value}
-filter.addEventListener("change",refresh);window.addEventListener("pageshow",refresh);refresh();</script>`,
-);
 
+<p>Replace example.com addresses before sharing. Close-up shows only the center. Downloads always include the full code.</p>
+<script>
+const choices=document.querySelector(".compare");
+const notes={
+ block:"Block clears one rectangle around the entire imprint.",
+ lines:"Each line gets its own rectangle. On one line, Lines and Block look identical.",
+ outline:"Outline follows the outer edges of the lettering, leaving more of the pattern where it fits."
+};
+function refresh(){
+ const mode=choices.querySelector("input[type=radio]:checked").value;
+ const zoom=choices.querySelector("input[type=checkbox]").checked;
+ for(const item of document.querySelectorAll(".variant"))item.hidden=item.dataset.mode!==mode;
+ document.querySelector(".gallery").classList.toggle("magnified",zoom);
+ document.querySelector(".explain").textContent=notes[mode]+(zoom?" Close-up shows the center only.":"");
+}
+choices.addEventListener("change",refresh);
+window.addEventListener("pageshow",refresh);
+refresh();
+</script>`,
+);
 page(
   "Guide",
   "The destination is what a scanner reads. The imprint is what people see before they scan.",
@@ -59,14 +91,14 @@ page(
 <li>Choose a background. Pause typing and wait for <strong>Validated</strong>. If Studio cannot find a working code, shorten the label or destination.</li>
 <li>Choose the pixel dimensions under the preview. Download PNG for screens or SVG for scalable artwork.</li></ol>
 <a class="button" href="./?example=check-in">Try the check-in design</a></section>
-<figure><img src="./example-check-in.svg" width="240" height="240" alt="CHECK IN in two colors"><figcaption>Scans to https://example.com/check-in</figcaption></figure></div>
+<figure><img src="./example-check-in-lines.svg" width="240" height="240" alt="CHECK IN in two colors"><figcaption>Scans to https://example.com/check-in</figcaption></figure></div>
 <section><h2>Compare backgrounds</h2>
 <p>In Studio, yellow marks the squares that will be white around the letters. Gray shows the surrounding QR pattern.</p>
 <dl><dt>Block</dt><dd>One white rectangle surrounds all lines. Start here for a strong, simple label.</dd>
 <dt>Lines</dt><dd>Each line gets a rectangle of its own. Shorter lines leave room for more of the pattern.</dd>
 <dt>Outline</dt><dd>The white area follows the left and right edges of the lettering row by row. Gaps inside the line stay clear.</dd></dl>
 <a href="./examples.html">Compare real examples →</a></section>
-<section><h2>What validation checks</h2>
+<section id="validation"><h2>What validation checks</h2>
 <p>Each Tiny5 font pixel occupies one QR square. ImprintQR tries different QR patterns, tracks how much error correction the lettering uses in each block and checks that a decoder reads the intended destination. If needed, it tries a larger grid. A larger grid at the same print width means smaller letters.</p>
 <p>Validation checks the encoded text. It cannot confirm that a link works or that every camera will read a print. Compare the scan with your intended destination.</p></section>
 <section><h2>Before printing</h2><ul><li>Keep the white margin on all four sides. Avoid cropping, stretching or adding another logo.</li>

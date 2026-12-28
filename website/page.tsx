@@ -27,7 +27,9 @@ const MODES: Array<{ value: BackgroundMode; label: string; description: string }
 ];
 
 // Only accept a known example ID. Never import destinations from query parameters.
-const exampleId = new URLSearchParams(location.search).get("example");
+const params = new URLSearchParams(location.search);
+const exampleId = params.get("example");
+const exampleMode = MODES.find((m) => m.value === params.get("background"))?.value;
 const example = examples.find((item) => item.id === exampleId);
 function Resources() {
   return (
@@ -69,7 +71,7 @@ export default function Home() {
         ],
   );
   const [mode, setMode] = useState<BackgroundMode>(
-    (example?.background as BackgroundMode) ?? prefs.background,
+    example ? (exampleMode ?? (example.background as BackgroundMode)) : prefs.background,
   );
   const [result, setResult] = useState<Preview | null>(null);
 
@@ -279,6 +281,9 @@ export default function Home() {
   function updateLine(id: string, field: "text" | "color", value: string) {
     setLines((current) => current.map((line) => (line.id === id ? { ...line, [field]: value } : line)));
   }
+  function focusLine(index: number) {
+    requestAnimationFrame(() => document.querySelectorAll<HTMLInputElement>(".line .letter")[index]?.focus());
+  }
   function addLine() {
     setLines((current) => [
       ...current,
@@ -296,6 +301,7 @@ export default function Home() {
     setColorDraft(prefs.color);
     setPanel(name);
     dialog.current?.showModal();
+    if (dialog.current) dialog.current.scrollTop = 0;
   }
   function changed() {
     ++revision.current;
@@ -328,6 +334,7 @@ export default function Home() {
     const copy = [...lines];
     [copy[i], copy[i + delta]] = [copy[i + delta], copy[i]];
     setLines(copy);
+    focusLine(i + delta);
   }
   return (
     <div className="shell">
@@ -485,6 +492,8 @@ export default function Home() {
                           className="hex"
                           aria-label={"Hex color for line " + (i + 1)}
                           value={l.color}
+                          aria-invalid={!validColor.test(l.color)}
+                          aria-describedby={!validColor.test(l.color) ? "color-hint" : undefined}
                           pattern="#[a-fA-F0-9]{6}"
                           title="Use # followed by six hexadecimal digits"
                           maxLength={7}
@@ -521,6 +530,7 @@ export default function Home() {
                         onClick={() => {
                           changed();
                           removeLine(l.id);
+                          focusLine(Math.min(i, lines.length - 2));
                         }}
                       >
                         <Icon id="delete" />
@@ -528,15 +538,18 @@ export default function Home() {
                     </div>
                   ))}
                 </div>
+                {lines.some((l) => !validColor.test(l.color)) && (
+                  <p id="color-hint" className="error" role="alert">
+                    Use # and six hexadecimal digits, like #202020.
+                  </p>
+                )}
                 <button
                   type="button"
                   className="add"
                   onClick={() => {
                     changed();
                     addLine();
-                    requestAnimationFrame(() =>
-                      document.querySelector<HTMLInputElement>(".line:last-child .letter")?.focus(),
-                    );
+                    focusLine(lines.length);
                   }}
                 >
                   <Icon id="plus" />
@@ -589,7 +602,10 @@ export default function Home() {
               type="button"
               className="primary generate"
               disabled={!result}
-              onClick={() => preview.current?.scrollIntoView({ block: "start" })}
+              onClick={() => {
+                preview.current?.focus({ preventScroll: true });
+                preview.current?.scrollIntoView({ block: "start" });
+              }}
             >
               {checking ? "Checking…" : "View preview"}
               <Icon id="arrow" />
@@ -601,7 +617,7 @@ export default function Home() {
             </p>
           )}
         </form>
-        <aside ref={preview} aria-label="Preview">
+        <aside tabIndex={-1} ref={preview} aria-label="Preview">
           <div className="row">
             <h2>Preview</h2>
             <span role="status">

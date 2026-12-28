@@ -70,9 +70,8 @@ with TemporaryDirectory() as directory:
 
 # The published gallery doubles as an interoperability fixture.
 for example in json.loads(Path("website/examples.json").read_text(encoding="utf8")):
-    restored = qr.load(Path("dist") / f"example-{example['id']}.svg")
-    assert restored.data == example["data"]
-    assert restored.imprint == qr.TextImprint(
-        example["imprint"], example["colors"], example["background"]
-    )
-print("Studio gallery designs verified in Python")
+    for mode in ("block", "lines", "outline"):
+        restored = qr.load(Path("dist") / f"example-{example['id']}-{mode}.svg")
+        assert restored.data == example["data"]
+        assert restored.imprint == qr.TextImprint(example["imprint"], example["colors"], mode)
+print("All gallery designs and backgrounds verified in Python")
