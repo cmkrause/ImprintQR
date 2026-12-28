@@ -74,7 +74,7 @@ Lettered calls support `colors`, `background` and `encoding`. JavaScript also su
 
 ## Development
 
-[Selection 0.6](specification/algorithm.md) reserves at least one correctable codeword per block for text designs. Each library verifies with its own decoder at several scales and rechecks PNG and SVG exports at the requested size. If a grid fails, recovery may add up to three versions within your limits. Each adds four modules per side. Keep the module size constant to preserve physical lettering size. Use a maximum version when space is limited. Generation fails explicitly if no verified candidate fits. [Development results](experiments/resilience/production.md) cover software checks only. Test real displays and prints before distribution.
+[Selection 0.7](specification/algorithm.md) reserves at least one correctable codeword per block at three brightness thresholds for text designs. Each library verifies with its own decoder at several scales and rechecks PNG and SVG exports at the requested size. If a grid fails, recovery may add up to three versions within your limits. Each adds four modules per side. Keep the module size constant to preserve physical lettering size. Use a maximum version when space is limited. Generation fails explicitly if no verified candidate fits. [Development results](experiments/resilience/production.md) cover software checks only. Test real displays and prints before distribution.
 
 - To run browser compatibility checks after building, install Playwright with `python -m pip install playwright`, run `python -m playwright install chromium`, then `python javascript/browser_test.py` and `python javascript/interop_test.py`.
 - [Specification](specification/algorithm.md) covers layout, candidate search and validation.
@@ -147,6 +147,6 @@ Results include version, mask, error correction, module count, validation attemp
 
 ### Selection and editable files
 
-Selection 0.6 prioritizes the weakest correction block, then fewer damaged codewords, then the lowest mask number. Both libraries write and read [editable design format 1](specification/design.md). The format describes how to store settings. The algorithm version records how the QR grid was selected.
+Selection 0.7 prioritizes the weakest correction block, then fewer damaged codewords, then the lowest mask number. Both libraries write and read [editable design format 1](specification/design.md). The format describes how to store settings. The algorithm version records how the QR grid was selected.
 
 The [internal bitmap format](specification/bitmap.md) is versioned independently of Tiny5. See [JSON, PCF and binary benchmarks](experiments/bitmap-formats.md).

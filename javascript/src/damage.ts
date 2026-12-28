@@ -5,7 +5,7 @@ import tables from "qrcode/lib/core/error-correction-code.js";
 // @ts-expect-error qrcode has no declarations for this module.
 import utils from "qrcode/lib/core/utils.js";
 
-export function damage(qr: QRCodeTypes.QRCode, pixels: Uint8ClampedArray) {
+export function damage(qr: QRCodeTypes.QRCode, pixels: Uint8ClampedArray, threshold = 128000) {
   const { version, errorCorrectionLevel, modules } = qr;
   const blocks: number = tables.getBlocksCount(version, errorCorrectionLevel);
   const parity: number = tables.getTotalCodewordsCount(version, errorCorrectionLevel);
@@ -27,7 +27,7 @@ export function damage(qr: QRCodeTypes.QRCode, pixels: Uint8ClampedArray) {
         const word = bit++ >>> 3;
         if (word === previous || word >= total) continue;
         const j = 4 * (y * n + x);
-        const dark = 299 * pixels[j] + 587 * pixels[j + 1] + 114 * pixels[j + 2] < 128000;
+        const dark = 299 * pixels[j] + 587 * pixels[j + 1] + 114 * pixels[j + 2] < threshold;
         if (dark === Boolean(modules.get(y, x))) continue;
         // Short blocks skip the last data round. Parity starts a fresh round.
         const owner = word >= data ? (word - data) % blocks :

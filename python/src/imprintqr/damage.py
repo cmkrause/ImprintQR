@@ -37,13 +37,13 @@ def layout(version, level):
     return template.positions, owners, len(blocks), parity // 2
 
 
-def damage(raw, matrix, version, level):
+def damage(raw, matrix, version, level, threshold=128000):
     positions, owners, count, budget = layout(version, level)
     hits = [0] * count
     last = -1
     for index, (y, x) in enumerate(positions[: len(owners) * 8]):
         r, g, b = matrix[y][x]
-        if (299 * r + 587 * g + 114 * b < 128000) != bool(raw[y][x]):
+        if (299 * r + 587 * g + 114 * b < threshold) != bool(raw[y][x]):
             word = index // 8
             if word != last:
                 hits[owners[word]] += 1

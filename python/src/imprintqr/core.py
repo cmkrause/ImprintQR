@@ -23,7 +23,7 @@ from PIL import Image, ImageColor, ImageFilter
 
 _EC_LEVELS = ("H", "Q", "M", "L")
 
-ALGORITHM_VERSION = "0.6"
+ALGORITHM_VERSION = "0.7"
 
 
 class InvalidOptionError(ValueError):
@@ -687,6 +687,13 @@ def generate(
             Diagnostics(margin if imprint else None, words), scale, border,
         )
 
+    # Test ambiguous ink at both ends of a ±32 luminance range.
+    inks = [299 * r + 587 * g + 114 * b for r, g, b in imprint.colors] if imprint else []
+    extra_thresholds = [
+        t for t in (96000, 160000)
+        if any((y < t) != (y < 128000) for y in inks)
+    ]
+
     # Anchor recovery at the first level that passes the original clean check.
     # A weak imprint must not silently trade correction for a smaller grid.
     floor = _EC_LEVELS.index(min_error_correction)
@@ -709,6 +716,10 @@ def generate(
                 _size(scale, border, len(matrix))
                 attempts += 1
                 margin, words = damage(raw, matrix, version, error) if imprint else (1, 0)
+                if margin > 0 and any(
+                    damage(raw, matrix, version, error, t)[0] < 1 for t in extra_thresholds
+                ):
+                    margin = 0  # Retain for the recovery baseline only.
                 candidates.append((-margin, words, mask, matrix))
             for neg, words, mask, matrix in sorted(candidates):
                 if neg < 0 and _verified(matrix, data, scale, border, bool(imprint), reference, mask):

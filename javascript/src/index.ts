@@ -318,7 +318,7 @@ function normalize({ imprint, colors, background }: GenerateOptions) {
 }
 
 export class QRResult {
-  readonly algorithmVersion = "0.6";
+  readonly algorithmVersion = "0.7";
   readonly #pixels: Uint8ClampedArray;
   readonly version: number;
   readonly errorCorrection: string;
@@ -495,6 +495,13 @@ async function run(options: GenerateOptions, scale: number, border: number) {
   if (overlay.width > 177 || overlay.height > 177)
     throw new ImprintError("Imprint exceeds QR dimensions", "CAPACITY_EXCEEDED");
   let attempts = 0;
+  // Test ambiguous ink at both ends of a ±32 luminance range.
+  const inks = lines.map(({ color }) => {
+    const [r, g, b] = parseColor(color);
+    return 299 * r + 587 * g + 114 * b;
+  });
+  const extraThresholds = [96000, 160000].filter(t =>
+    inks.some(y => (y < t) !== (y < 128000)));
   const minimumVersion = Math.max(minVersion, Math.ceil((Math.max(overlay.width, overlay.height) - 17) / 4));
   let floor = ERROR_LEVELS.indexOf(minErrorCorrection);
   let anchor: number | undefined;
@@ -551,6 +558,9 @@ async function run(options: GenerateOptions, scale: number, border: number) {
         attempts++;
         onProgress?.({ version, errorCorrection, attempts });
         const metrics = imprint ? damage(qr, pixels) : { weakestMargin: 1, damagedCodewords: 0 };
+        if (metrics.weakestMargin > 0 &&
+            extraThresholds.some(t => damage(qr, pixels, t).weakestMargin < 1))
+          metrics.weakestMargin = 0; // Retain for the recovery baseline only.
         const q = { pixels, moduleCount: qr.modules.size, version, errorCorrection, mask, attempts, ...metrics };
         candidates.push(q);
         await checkpoint();

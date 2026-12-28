@@ -24,6 +24,20 @@ class TestGeneration(unittest.TestCase):
                 self.assertEqual(zxingcpp.read_barcode(result.render(8)).text, case["data"])
                 print(case["background"], result.version, result.error_correction, result.mask)
 
+    def test_ambiguous_ink(self):
+        from imprintqr import core
+        data = "ROOM 663 PASS QJ61CRWMLE"
+        result = generate(data, "2027", colors="#f58220", background="lines")
+        self.assertEqual((result.version, result.error_correction, result.mask), (5, "H", 2))
+        self.assertIn((245, 130, 32), {c for row in result.matrix for c in row})
+        raw = core._encode(data, 3, "H", 3, "byte")
+        overlay = core._make_text_overlay(
+            (core._text_bitmap("2027"),), ((245, 130, 32),), "lines"
+        )
+        matrix = core._candidate_matrix(raw, overlay)
+        self.assertEqual(core.damage(raw, matrix, 3, "H")[0], 1)
+        self.assertEqual(core.damage(raw, matrix, 3, "H", 160000)[0], 0)
+
     def test_invalid(self):
         for url, text in [(" ", "A"), ("data", ""), ("data", "X" * 100)]:
             with self.assertRaises(ValueError):

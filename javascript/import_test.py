@@ -19,7 +19,7 @@ with TemporaryDirectory() as directory:
     svg = q.to_svg()
     saved = re.search(r'<metadata id="imprintqr">(.+?)</metadata>', svg)[1]
     settings = json.loads(base64.b64decode(saved))
-    assert settings["formatVersion"] == 1 and settings["algorithmVersion"] == "0.6"
+    assert settings["formatVersion"] == 1 and settings["algorithmVersion"] == "0.7"
     assert "profile" not in settings
     unsupported = dict(settings, formatVersion=2)
     encoded = base64.b64encode(json.dumps(unsupported).encode()).decode()
