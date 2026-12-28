@@ -50,7 +50,7 @@
     "data": "ImprintQR",
     "imprint": ["QR"],
     "colors": ["#000000"],
-    "background": "block",
-    "tip": "Block is the original Studio logo. All three styles encode the same name."
+    "background": "outline",
+    "tip": "Studio uses Outline for its logo. All three styles encode the same name."
   }
 ]
