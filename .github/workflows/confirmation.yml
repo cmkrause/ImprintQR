@@ -1,8 +1,5 @@
 name: Independent QR confirmation
 on:
-  push:
-    branches: [main]
-    paths: ['experiments/confirmation/PLAN.md']
   workflow_dispatch:
 permissions:
   contents: read
