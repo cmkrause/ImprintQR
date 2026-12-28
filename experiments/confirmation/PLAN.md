@@ -1,0 +1,7 @@
+# Phase 4I.5 · Independent confirmation plan
+
+Freeze selection 0.7 at 838195fbf449083b9869ddbccf1b754403e6d27e. Repeat the [4H plan](../paired/PLAN.md) with the reserved 492711 payload stream and indices 0 through 999. Retain all requests, no tuning or replacements. Compare the Python imprinted output I with ordinary qrcode defaults N and its own unlettered underlying matrix M. Report generation failures as failures for I and omit unavailable M comparisons only.
+
+Primary endpoint is the 12-reader mean exact clean success difference I minus N per payload at four pixels per module. Use a two-sided paired t test and 95% t interval, 5% level, practical noninferiority if lower bound exceeds −1 percentage point. Report M separately. Secondary stress endpoint averages the same four 144-pixel simulations as 4H within payload. Report all-reader clean success and paired exact McNemar tests. Nonmatches and caught errors count as failures.
+
+Separately report Apple Vision and ML Kit exact paired counts and two-sided exact McNemar tests at upright, 180°, 144 and 192 pixels. For blur use the 4I offset derived from the ordinary control width for all arms and radius 0.83. Inspect clean misses by family, UTF-8 length, version and orientation, including long URL vs other payloads. All secondary comparisons exploratory. No inference to actual phone cameras or all possible readers.

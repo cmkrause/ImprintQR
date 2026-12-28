@@ -1,0 +1,112 @@
+name: Independent QR confirmation
+on:
+  push:
+    branches: [main]
+    paths: ['experiments/confirmation/PLAN.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install ./python qrcode==8.3.1 segno==1.6.6 Pillow==13.0.0 numpy==2.3.5 zxing-cpp==3.2.2
+          OPENBLAS_NUM_THREADS=1 python experiments/confirmation/generate.py images ${{ matrix.shard }}
+          tar cf inputs.tar -C inputs .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inputs-${{ matrix.shard }}
+          path: inputs.tar
+          retention-days: 3
+  panel:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libzbar0
+          python -m pip install ./python qrcode==8.3.1 segno==1.6.6 pillow==13.0.0 numpy==2.3.5 zxing-cpp==3.2.2 pyzbar==0.1.9 opencv-contrib-python-headless==5.1.0.95 zxing==1.0.4 JPype1==1.8.1
+          python -m pip install 'cmake<4' ninja scikit-build-core==0.10.7 scikit-build==0.18.1 'pybind11<3' setuptools wheel
+          python -m pip install --no-build-isolation pyquirc==0.2.0.post1
+          npm install --prefix build/compat jsqr@1.4.0 @zxing/library@0.23.0 @nuintun/qrcode@5.1.0 qr@0.7.2 qrcode-reader@1.0.4
+          cp experiments/compatibility/readers.mjs build/compat/
+          OPENBLAS_NUM_THREADS=1 python experiments/confirmation/generate.py panel ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panel-${{ matrix.shard }}
+          path: panel.csv
+  scan:
+    needs: images
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+        suite: [vision, mlkit]
+    runs-on: ${{ matrix.suite == 'vision' && 'macos-15-intel' || 'ubuntu-latest' }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: inputs-${{ matrix.shard }}
+      - run: |
+          mkdir -p experiments/paired/android/src/main/assets
+          tar xf inputs.tar -C experiments/paired/android/src/main/assets
+      - if: matrix.suite == 'vision'
+        run: swift experiments/paired/vision.swift experiments/paired/android/src/main/assets
+      - if: matrix.suite == 'mlkit'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+      - if: matrix.suite == 'mlkit'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - if: matrix.suite == 'mlkit'
+        run: |
+          gradle -p experiments/paired/android assembleDebug assembleDebugAndroidTest
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+      - if: matrix.suite == 'mlkit'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: |
+            adb install experiments/paired/android/build/outputs/apk/debug/*.apk
+            adb install experiments/paired/android/build/outputs/apk/androidTest/debug/*.apk
+            adb shell am instrument -w org.imprintqr.bench.test/androidx.test.runner.AndroidJUnitRunner
+            adb exec-out run-as org.imprintqr.bench cat files/mlkit.csv > mlkit.csv
+      - run: |
+          cut -f1 experiments/paired/android/src/main/assets/cases.tsv > expected
+          tail -n +2 ${{ matrix.suite }}.csv | cut -d, -f1 > actual
+          diff expected actual
+          ! grep -q ',E$' ${{ matrix.suite }}.csv
+          python experiments/confirmation/collect.py ${{ matrix.suite }}.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.suite }}-${{ matrix.shard }}
+          path: ${{ matrix.suite }}.csv
