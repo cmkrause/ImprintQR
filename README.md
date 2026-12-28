@@ -19,6 +19,7 @@ print(qr.version, qr.error_correction, qr.mask)
 For multiple lines, pass a list of strings and either one color or a matching list of colors. The default background is `block`.
 
 ## JavaScript and Studio
+Studio saves preferences in the current browser. Choose **New** to use your default lettering color, background, export size and editable file preference. The preview size menu and **Editable file** checkbox change only the current design. Opening a design keeps its size and lettering. Each size is validated before download.
 
 With Node 24, run `npm ci` followed by `npm run build` from the repository root. Serve the result with `python -m http.server 8000 --directory dist` and open http://localhost:8000/.
 

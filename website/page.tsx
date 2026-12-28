@@ -3,6 +3,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { BackgroundMode } from "imprintqr";
 import type { Job, Reply, Preview, Warning } from "./worker";
+import {
+  defaults,
+  readPreferences,
+  savePreferences,
+  scales,
+  validColor,
+  type Preferences,
+} from "./preferences";
 import { samples } from "./samples";
 
 interface EditorLine {
@@ -17,12 +25,25 @@ const MODES: Array<{ value: BackgroundMode; label: string; description: string }
 ];
 
 export default function Home() {
+  const [prefs, setPrefs] = useState(readPreferences);
+  const [saved, setSaved] = useState(true);
+  const [colorDraft, setColorDraft] = useState(prefs.color);
+  const [scale, setScale] = useState(prefs.scale);
+  function updatePreferences(changes: Partial<Preferences>) {
+    const next = { ...prefs, ...changes };
+    setPrefs(next);
+    setSaved(savePreferences(next));
+  }
+  function changeColor(value: string) {
+    setColorDraft(value);
+    if (validColor.test(value)) updatePreferences({ color: value });
+  }
   const [url, setUrl] = useState("https://example.com");
   const [lines, setLines] = useState<EditorLine[]>([
-    { id: "sample-1", text: "SCAN", color: "#202020" },
-    { id: "sample-2", text: "ME", color: "#202020" },
+    { id: "sample-1", text: "SCAN", color: prefs.color },
+    { id: "sample-2", text: "ME", color: prefs.color },
   ]);
-  const [mode, setMode] = useState<BackgroundMode>("outline");
+  const [mode, setMode] = useState<BackgroundMode>(prefs.background);
   const [result, setResult] = useState<Preview | null>(null);
 
   const [warning, setWarning] = useState<{
@@ -33,11 +54,11 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [editable, setEditable] = useState(true);
+  const [editable, setEditable] = useState(prefs.editable);
   const [dirty, setDirty] = useState(false);
   const [source, setSource] = useState<Pick<
     Preview,
-    "encoding" | "minVersion" | "maxVersion" | "minErrorCorrection" | "scale" | "border"
+    "encoding" | "minVersion" | "maxVersion" | "minErrorCorrection" | "border"
   > | null>(null);
   const [plain, setPlain] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -97,7 +118,9 @@ export default function Home() {
           const qr = data.preview;
           if (job.kind === "open") {
             const { encoding, minVersion, maxVersion, minErrorCorrection, scale, border } = qr;
-            setSource({ encoding, minVersion, maxVersion, minErrorCorrection, scale, border });
+            setScale(scale);
+            setEditable(prefs.editable);
+            setSource({ encoding, minVersion, maxVersion, minErrorCorrection, border });
             setRecovered(job.allowUnverified);
             setUrl(qr.data);
             setPlain(!qr.imprint);
@@ -142,6 +165,7 @@ export default function Home() {
           kind: "generate",
           options: {
             ...source,
+            scale,
             data: url,
             imprint: plain
               ? null
@@ -157,7 +181,7 @@ export default function Home() {
       dirty ? 250 : 0,
     );
     return () => clearTimeout(timer);
-  }, [editing, ready, url, lines, mode, plain, source, dirty]);
+  }, [editing, ready, url, lines, mode, plain, source, dirty, scale]);
 
   function openDesign(file: File, allowUnverified = false) {
     if (busy) return;
@@ -175,7 +199,7 @@ export default function Home() {
   function addLine() {
     setLines((current) => [
       ...current,
-      { id: String(nextId.current++), text: "", color: current.at(-1)?.color ?? "#202020" },
+      { id: String(nextId.current++), text: "", color: current.at(-1)?.color ?? prefs.color },
     ]);
   }
   function removeLine(id: string) {
@@ -184,16 +208,9 @@ export default function Home() {
   const nextId = useRef(1);
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState("Help");
-  const [details, setDetails] = useState(() => {
-    try {
-      return localStorage.getItem("imprintqr.details") === "yes";
-    } catch {
-      return false;
-    }
-  });
-
   const preview = useRef<HTMLElement>(null);
   function show(name: string) {
+    setColorDraft(prefs.color);
     setPanel(name);
     dialog.current?.showModal();
   }
@@ -214,8 +231,10 @@ export default function Home() {
     setSource(null);
     setRecovered(false);
     setPlain(false);
-    setMode("block");
-    setLines([{ id: "first", text: "", color: "#000000" }]);
+    setMode(prefs.background);
+    setScale(prefs.scale);
+    setEditable(prefs.editable);
+    setLines([{ id: "first", text: "", color: prefs.color }]);
     document.getElementById("destination")?.focus();
   }
   function move(i: number, delta: number) {
@@ -224,7 +243,6 @@ export default function Home() {
     [copy[i], copy[i + delta]] = [copy[i + delta], copy[i]];
     setLines(copy);
   }
-  const side = result && (result.moduleCount + 2 * result.border) * result.scale;
   return (
     <div className="shell">
       <header>
@@ -462,6 +480,7 @@ export default function Home() {
                   onClick={() => {
                     changed();
                     setSource(null);
+                    setScale(prefs.scale);
                   }}
                 >
                   Use defaults
@@ -527,9 +546,27 @@ export default function Home() {
                   />
                   Editable file
                 </label>
-                <span>
-                  {side} × {side} px
-                </span>
+                <select
+                  className="output-size"
+                  aria-label="Current export size"
+                  disabled={busy}
+                  value={scale}
+                  onChange={(e) => {
+                    changed();
+                    setScale(Number(e.target.value));
+                  }}
+                >
+                  {Array.from(new Set([...scales, scale]))
+                    .sort((a, b) => a - b)
+                    .map((n) => {
+                      const pixels = (result.moduleCount + 2 * result.border) * n;
+                      return (
+                        <option key={n} value={n} disabled={pixels > 8192}>
+                          {pixels} × {pixels} px
+                        </option>
+                      );
+                    })}
+                </select>
               </div>
               <div className="downloads">
                 {(["png", "svg"] as const).map((fmt) => (
@@ -539,7 +576,7 @@ export default function Home() {
                   </button>
                 ))}
               </div>
-              {details && (
+              {prefs.details && (
                 <dl>
                   {Object.entries({
                     "QR version": result.version,
@@ -580,23 +617,99 @@ export default function Home() {
           </button>
         </div>
         {panel === "Settings" ? (
-          <>
+          <div className="preferences">
             <label className="toggle setting">
               Show technical details
               <input
                 type="checkbox"
                 role="switch"
-                checked={details}
-                onChange={(e) => {
-                  setDetails(e.target.checked);
-                  try {
-                    localStorage.setItem("imprintqr.details", e.target.checked ? "yes" : "no");
-                  } catch {}
-                }}
+                checked={prefs.details}
+                onChange={(e) => updatePreferences({ details: e.target.checked })}
               />
             </label>
-            <p>Show QR version, mask and error correction information below the downloads.</p>
-          </>
+            <p>Show QR version and scan details below the downloads.</p>
+            <h3>New designs</h3>
+            <p>Applies when you choose New or reload Studio.</p>
+            <label className="pref-row">
+              Text background
+              <select
+                value={prefs.background}
+                onChange={(e) => updatePreferences({ background: e.target.value as BackgroundMode })}
+              >
+                {MODES.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="pref-row">
+              <label htmlFor="default-color">Lettering color</label>
+              <div className="color">
+                <input
+                  id="default-color"
+                  type="color"
+                  value={prefs.color}
+                  onChange={(e) => changeColor(e.target.value)}
+                />
+                <input
+                  className="hex"
+                  aria-label="Default hex color"
+                  value={colorDraft}
+                  maxLength={7}
+                  onChange={(e) => changeColor(e.target.value)}
+                  onBlur={() => setColorDraft(prefs.color)}
+                  aria-invalid={!validColor.test(colorDraft)}
+                />
+              </div>
+            </div>
+            {!validColor.test(colorDraft) && (
+              <p role="alert">Use # and six hexadecimal digits, like #202020.</p>
+            )}
+            <label className="pref-row">
+              Export size
+              <select
+                value={prefs.scale}
+                onChange={(e) => updatePreferences({ scale: Number(e.target.value) })}
+              >
+                {scales.map((n) => (
+                  <option key={n} value={n}>
+                    {n} px / square
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>Larger values increase PNG resolution. Opened designs keep their saved size.</p>
+            <label className="toggle pref-row">
+              Editable files by default
+              <input
+                type="checkbox"
+                role="switch"
+                checked={prefs.editable}
+                onChange={(e) => updatePreferences({ editable: e.target.checked })}
+              />
+            </label>
+            <p>Save the destination and settings in the file so Studio can reopen it.</p>
+            <div className="pref-footer">
+              <button
+                className="link"
+                onClick={() => {
+                  updatePreferences(defaults);
+                  setColorDraft(defaults.color);
+                }}
+              >
+                Restore defaults
+              </button>
+              <button className="primary" onClick={() => dialog.current?.close()}>
+                Done
+              </button>
+            </div>
+            <p role="status">
+              {saved
+                ? "Saved automatically in this browser."
+                : "Storage unavailable. Changes last until you reload."}
+            </p>
+          </div>
         ) : panel === "ImprintQR" ? (
           <>
             <img className="large" alt="QR code containing the text ImprintQR" src="./logo.svg" />

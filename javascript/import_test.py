@@ -183,5 +183,50 @@ with TemporaryDirectory() as directory:
         page.wait_for_selector("canvas")
         assert page.input_value("#destination") == "https://stored.example"
         assert page.evaluate("document.documentElement.scrollWidth") <= 390
+        # Defaults never overwrite an open design.
+        page.get_by_label("Settings", exact=True).click()
+        panel = page.locator("dialog")
+        panel.get_by_label("Text background").select_option("lines")
+        panel.get_by_label("Default hex color").fill("#123456")
+        panel.get_by_label("Export size").select_option("8")
+        panel.get_by_label("Editable files by default").uncheck()
+        assert panel.evaluate("e => e.scrollWidth <= e.clientWidth")
+        panel.get_by_text("Done").click()
+        size = page.get_by_label("Current export size")
+        editable = page.get_by_label("Editable file", exact=True)
+        assert size.input_value() == "16" and editable.is_checked()
+        page.reload()
+        page.wait_for_selector("canvas")
+        assert size.input_value() == "8" and not editable.is_checked()
+        assert page.locator('input[name=mode]:checked').input_value() == "lines"
+        assert page.get_by_label("Hex color for line 1").input_value() == "#123456"
+        size.select_option("24")
+        page.wait_for_selector("canvas")
+        assert size.input_value() == "24"
+        with page.expect_download() as export:
+            page.get_by_text("Download PNG", exact=True).click()
+        with Image.open(export.value.path()) as image:
+            assert "ImprintQR" not in image.info
+            assert image.width == page.locator("canvas").evaluate("c => c.width")
+        picker.set_input_files(root / "latest.svg")
+        page.wait_for_selector("canvas")
+        assert size.input_value() == "16"
+        assert page.get_by_label("Hex color for line 1").input_value() == "#002255"
+        assert page.locator('input[name=mode]:checked').input_value() == "outline"
+        page.get_by_label("New design", exact=True).click()
+        page.get_by_text("Start new design", exact=True).click()
+        assert page.get_by_label("Hex color for line 1").input_value() == "#123456"
+        page.fill("#destination", "Test")
+        page.get_by_label("Line 1", exact=True).fill("QR")
+        page.wait_for_selector("canvas")
+        assert size.input_value() == "8"
+        page.get_by_label("Settings", exact=True).click()
+        panel.get_by_text("Restore defaults").click()
+        page.reload()
+        page.wait_for_selector("canvas")
+        assert size.input_value() == "16" and editable.is_checked()
+        assert page.locator("dl").count() == 0
+        assert page.get_by_label("Hex color for line 1").input_value() == "#202020"
+        assert page.locator('input[name=mode]:checked').input_value() == "outline"
         browser.close()
 print("Mismatch, recovery, malformed imports and Studio checks passed")
