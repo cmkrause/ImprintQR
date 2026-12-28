@@ -1,0 +1,7 @@
+# 4I.4d.9–11 · Prediction challenge
+
+Use the 300 non-diagnostic mask study payloads for five-fold payload-level cross-validation. Train on differences between eligible masks with unequal outcomes. Weight each informative payload equally. One clean failure costs five blur failures. Compare four fixed classifiers, keeping the original below 0.60 symmetrized preference. Select by fewest new clean failures, then best net blur change, then clean gains and alphabetical order. Advance one challenger to a fresh challenge even if cross-validation is weak.
+
+Freeze before collecting fresh outcomes. Use the first 180 long and 60 attendance cases starting at development index 6000. Compare the same correction level, version, placement and text. Require both clean validators and at least the original nominal reserve. Compare upright and 180-degree clean scans and matched 144 and 192 pixel blur. Share identical images when decisions agree. Keep 492711 for confirmation.
+
+For promotion require no new clean misses or incorrect strings, no net losses for either reader at either blur size and a significant gain on the primary Google 144-pixel endpoint (two-sided exact McNemar, 0.05). Assess speed and cross-language feasibility before any production change.

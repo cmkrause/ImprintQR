@@ -1,10 +1,13 @@
 name: Mobile QR stress and diagnostics
 on:
+  push:
+    branches: [main]
+    paths: ['experiments/prediction/train.py']
   workflow_dispatch:
     inputs:
       mode:
         type: choice
-        options: [stress, probes, masks, density, alignment, alternatives]
+        options: [stress, probes, masks, density, alignment, alternatives, prediction]
         default: stress
 permissions:
   contents: read
@@ -23,9 +26,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        if: ${{ !inputs.mode || inputs.mode == 'prediction' }}
+        with:
+          node-version: '24'
       - run: |
           python -m pip install ./baseline/python qrcode==8.3.1 segno==1.6.6 zxing-cpp==3.2.2 Pillow==13.0.0 numpy==2.3.5
-          if [ "${{ inputs.mode }}" = alternatives ]; then
+          if [ "${{ inputs.mode || 'prediction' }}" = prediction ]; then
+            npm ci --ignore-scripts
+            python -m pip install scikit-learn==1.7.2 scipy==1.16.3
+            OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python experiments/prediction/train.py inputs
+          elif [ "${{ inputs.mode }}" = alternatives ]; then
             python experiments/alternatives/trial.py inputs
           elif [ "${{ inputs.mode }}" = alignment ]; then
             python experiments/alignment/probes.py inputs
@@ -91,7 +102,15 @@ jobs:
           cut -f1 experiments/paired/android/src/main/assets/cases.tsv > expected
           tail -n +2 ${{ matrix.suite }}.csv | cut -d, -f1 > actual
           diff expected actual
-          ! grep -q ',E$' ${{ matrix.suite }}.csv
+          ! grep -q ',E
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.suite }}-${{ matrix.shard }}
+          path: ${{ matrix.suite }}.csv
+ ${{ matrix.suite }}.csv
+          if [ "${{ inputs.mode || 'prediction' }}" = prediction ]; then
+            echo "READS $(tail -n +2 ${{ matrix.suite }}.csv | cut -d, -f2 | tr -d '\r\n')"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.suite }}-${{ matrix.shard }}
