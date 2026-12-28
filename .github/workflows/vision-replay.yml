@@ -1,0 +1,54 @@
+name: Replay Vision on archived mobile inputs
+on:
+  workflow_dispatch:
+    inputs:
+      stress:
+        required: true
+        type: string
+        default: '52321127016'
+      probes:
+        required: true
+        type: string
+        default: '52322196248'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/vision-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: inputs-*
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.stress || '52321127016' }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: inputs-4
+          path: inputs-4
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.probes || '52322196248' }}
+      - run: |
+          swiftc -O experiments/paired/vision.swift -o scan
+          for i in 0 1 2 3 4; do
+            tar xf "inputs-$i/inputs.tar" -C "inputs-$i"
+          done
+          printf '%s\n' 4 0 1 2 3 | xargs -P 3 -n 1 sh -ec '
+            cd "inputs-$1"
+            ../scan .
+            cut -f1 cases.tsv > expected
+            tail -n +2 vision.csv | cut -d, -f1 > actual
+            diff expected actual
+            if grep -q ",E$" vision.csv; then exit 1; fi
+            mv vision.csv "../vision-$1.csv"
+          ' replay
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vision-replay
+          path: vision-*.csv
+          if-no-files-found: error
