@@ -1,5 +1,7 @@
 # ImprintQR next steps
 
+[Phase 4I.1–3](experiments/mobile/) isolated the four clean ML Kit misses and aligned the two generators on all 1,000 cases with selection 0.7. Next evaluate mask selection and blur on dense URLs without altering the artwork. Keep the independent confirmation seed reserved.
+
 [Phase 4H](experiments/paired/) found a measurable cost from lettering, especially at 144 pixels. Next compare actual phone scans on screens, projectors and paper at matched sizes. Keep seed 492711 untouched for confirmation after changes.
 
 [Phase 1 software validation](experiments/phase1.md) and [Phase 2 ranking](specification/algorithm.md) are complete. Physical testing is deferred until a printer is available.

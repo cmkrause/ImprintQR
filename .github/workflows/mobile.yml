@@ -6,9 +6,6 @@ on:
         type: choice
         options: [stress, probes]
         default: stress
-  push:
-    branches: [main]
-    paths: ['experiments/mobile/ablation.py']
 permissions:
   contents: read
 jobs:
@@ -46,7 +43,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(inputs.mode == 'stress' && '[0,1,2,3]' || '[4]') }}
         suite: [vision, mlkit]
-    runs-on: ${{ matrix.suite == 'vision' && 'macos-15' || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.suite == 'vision' && 'macos-15-intel' || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
