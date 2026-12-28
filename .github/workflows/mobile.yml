@@ -1,9 +1,14 @@
 name: Mobile QR stress and diagnostics
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [stress, probes]
+        default: stress
   push:
     branches: [main]
-    paths: ['.github/workflows/mobile.yml']
+    paths: ['experiments/mobile/ablation.py']
 permissions:
   contents: read
 jobs:
@@ -11,15 +16,23 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: ${{ fromJSON(inputs.mode == 'stress' && '[0,1,2,3]' || '[4]') }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 119b3c1174bfe37c44dda09b7c2685ea7baac576
+          path: baseline
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: |
-          python -m pip install ./python qrcode==8.3.1 segno==1.6.6 zxing-cpp==3.2.2 Pillow==13.0.0 numpy==2.3.5
-          OPENBLAS_NUM_THREADS=1 python experiments/mobile/make.py inputs ${{ matrix.shard }}
+          python -m pip install ./baseline/python qrcode==8.3.1 segno==1.6.6 zxing-cpp==3.2.2 Pillow==13.0.0 numpy==2.3.5
+          if [ "${{ matrix.shard }}" = 4 ]; then
+            python experiments/mobile/ablation.py inputs
+          else
+            OPENBLAS_NUM_THREADS=1 python experiments/mobile/make.py inputs ${{ matrix.shard }}
+          fi
           tar cf inputs.tar -C inputs .
       - uses: actions/upload-artifact@v4
         with:
@@ -31,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: ${{ fromJSON(inputs.mode == 'stress' && '[0,1,2,3]' || '[4]') }}
         suite: [vision, mlkit]
     runs-on: ${{ matrix.suite == 'vision' && 'macos-15' || 'ubuntu-latest' }}
     timeout-minutes: 40
