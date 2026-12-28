@@ -72,6 +72,9 @@ for c in [1, 2, 3]:
     ids = [r["family"] != "unicode" for r in rows]
     compare("ASCII", ok[ids, :, 0], c)
     compare("stress:ASCII", ok[ids, :, 1:], c)
+    ids = [r["family"] in ("short", "attendance", "long") for r in rows]
+    compare("URLs", ok[ids, :, 0], c)
+    compare("stress:URLs", ok[ids, :, 1:], c)
     for j, key in enumerate(readers):
         compare("reader:" + key, ok[:, :, 0, j], c, True)
         compare("stress:reader:" + key, ok[:, :, 1:, j], c)
@@ -81,6 +84,8 @@ for c in [1, 2, 3]:
     ]:
         compare("lines:" + split, ok[ids, :, 0], c)
         compare("stress:lines:" + split, ok[ids, :, 1:], c)
+    compare("stress:omit-both-opencv", np.delete(ok[:, :, 1:], [2, 3], axis=3), c)
+    compare("clean:omit-both-opencv", np.delete(ok[:, :, 0], [2, 3], axis=2), c)
     for j in range(12):
         compare("omit:" + readers[j], np.delete(ok[:, :, 0], j, axis=2), c)
 with (root / "contrasts.csv").open("w") as f:

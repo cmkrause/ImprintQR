@@ -1,5 +1,7 @@
 # ImprintQR next steps
 
+[Phase 4H](experiments/paired/) found a measurable cost from lettering, especially at 144 pixels. Next compare actual phone scans on screens, projectors and paper at matched sizes. Keep seed 492711 untouched for confirmation after changes.
+
 [Phase 1 software validation](experiments/phase1.md) and [Phase 2 ranking](specification/algorithm.md) are complete. Physical testing is deferred until a printer is available.
 
 Phase 3C.1a selected [Tiny5 3.003](experiments/font-review.md). Phases 3A–3C cover compatibility, API review and editable text designs. See the [compatibility guide](README.md#compatibility-helpers) for the tested Python and browser calls.
