@@ -1,5 +1,7 @@
 # ImprintQR next steps
 
+[4I.4d.9–11](experiments/prediction/) rejected the learned selector on fresh scans. Keep selection 0.7 for 4I.5. Predeclare the independent matched comparison, count rejected generations separately, and report clean misses by reader, orientation and payload length. Keep physical validation separate.
+
 [4I.4d.6–8](experiments/ranking/) retained selection 0.7 after comparing 20 structural rules. Python now checks Model 2 on generation and export, and keeps broad detection on import. For 4I.5, freeze both implementations and predeclare the paired endpoints before using seed 492711. Follow with physical camera tests.
 
 [4I.4d.3–5](experiments/alternatives/) found alternative masks for all ten upright Google misses. Nine had a candidate passing all tested conditions.
