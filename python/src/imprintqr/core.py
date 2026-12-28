@@ -551,7 +551,8 @@ def _render(matrix: Sequence[Sequence[tuple[int, int, int]]], scale=16, border=4
 
 def _decodes_exactly(image: Image.Image, expected: str) -> bool:
     result = zxingcpp.read_barcode(
-        image, formats=zxingcpp.BarcodeFormat.QRCode, text_mode=zxingcpp.TextMode.Plain
+        # Generated symbols are Model 2. Imported artwork still needs the broad multi-code check.
+        image, formats=zxingcpp.BarcodeFormat.QRCodeModel2, text_mode=zxingcpp.TextMode.Plain
     )
     return result is not None and result.text == expected
 
