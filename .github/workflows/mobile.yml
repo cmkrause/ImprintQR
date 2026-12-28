@@ -1,8 +1,5 @@
 name: Mobile QR stress and diagnostics
 on:
-  push:
-    branches: [main]
-    paths: ['experiments/density/PLAN.md']
   workflow_dispatch:
     inputs:
       mode:
@@ -21,14 +18,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: ${{ (inputs.mode == 'masks' || inputs.mode == 'density' || github.event_name == 'push') && 'e90471fb8a7d219ce4298a48da02fc9f40aed932' || '119b3c1174bfe37c44dda09b7c2685ea7baac576' }}
+          ref: ${{ (inputs.mode == 'masks' || inputs.mode == 'density') && 'e90471fb8a7d219ce4298a48da02fc9f40aed932' || '119b3c1174bfe37c44dda09b7c2685ea7baac576' }}
           path: baseline
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: |
           python -m pip install ./baseline/python qrcode==8.3.1 segno==1.6.6 zxing-cpp==3.2.2 Pillow==13.0.0 numpy==2.3.5
-          if [ "${{ inputs.mode || 'density' }}" = density ]; then
+          if [ "${{ inputs.mode }}" = density ]; then
             python experiments/density/frames.py inputs ${{ matrix.shard }}
           elif [ "${{ inputs.mode }}" = masks ]; then
             python experiments/mask-blur/study.py inputs ${{ matrix.shard }}

@@ -1,6 +1,8 @@
 # ImprintQR next steps
 
-[4I.4a–b](experiments/mask-blur/) keeps selection 0.7. Next prioritize module size under blur and investigate persistent alignment failures 1150 and 1318 without changing the imprint. Reserve seed 492711 for independent confirmation and validate recommendations with real devices.
+[4I.4c](experiments/density/) suggests testing at four captured pixels per module. Neither proposed target consistently reached 99%. Next investigate persistent misses including 3057, 877, 1150 and 1318, and the false detection on 3302. Check physical scans before turning the heuristic into Studio guidance.
+
+[4I.4a–b](experiments/mask-blur/) keeps selection 0.7. Reserve seed 492711 for independent confirmation and validate recommendations with real devices.
 
 [Phase 4I.1–3](experiments/mobile/) isolated the four clean ML Kit misses and aligned the two generators on all 1,000 cases with selection 0.7.
 

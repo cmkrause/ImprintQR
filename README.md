@@ -84,7 +84,7 @@ Lettered calls support `colors`, `background` and `encoding`. JavaScript also su
 
 Inspired by [Aaron Parecki’s Vanity-QRCODE project](https://aaronparecki.com/2015/10/05/12/fun-with-qr-codes). [Tiny5](https://github.com/Gissio/font_Tiny5) is bundled under the [SIL Open Font License](assets/fonts/Tiny5/OFL.txt). Original ImprintQR code is available under the [MIT License](LICENSE), copyright © 2026 Christopher Krause. Bundled components retain their [third-party licenses](THIRD_PARTY_NOTICES.md). Keep the notices with redistributed builds.
 
-See the [mask and blur comparison](experiments/mask-blur/), [Apple Vision and Google ML Kit study](experiments/mobile/), [1,000-pair reliability study](experiments/paired/), [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.md).
+See the [density and sizing study](experiments/density/), [mask and blur comparison](experiments/mask-blur/), [Apple Vision and Google ML Kit study](experiments/mobile/), [1,000-pair reliability study](experiments/paired/), [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.md).
 
 ## Editable designs
 
