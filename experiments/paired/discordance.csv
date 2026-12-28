@@ -1,0 +1,7 @@
+control,condition,both_exact,imprint_only,control_only,neither
+N,clean,11363,397,213,27
+N,stress,37134,2495,5664,2707
+M,clean,11693,67,155,85
+M,stress,38910,719,4208,4163
+P,clean,11694,66,233,7
+P,stress,38575,1054,6346,2025
