@@ -1,5 +1,6 @@
 """Run after npm run build and installation of the Python package."""
 
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import subprocess
@@ -66,3 +67,12 @@ with TemporaryDirectory() as directory:
         with Image.open(root / f"{name}.png") as image:
             assert zxingcpp.read_barcode(image).text == data
     print("Cross-language design checks passed")
+
+# The published gallery doubles as an interoperability fixture.
+for example in json.loads(Path("website/examples.json").read_text(encoding="utf8")):
+    restored = qr.load(Path("dist") / f"example-{example['id']}.svg")
+    assert restored.data == example["data"]
+    assert restored.imprint == qr.TextImprint(
+        example["imprint"], example["colors"], example["background"]
+    )
+print("Studio gallery designs verified in Python")

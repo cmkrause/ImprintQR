@@ -14,7 +14,7 @@ compile("--declaration","--emitDeclarationOnly","--outDir","javascript/dist","ja
 const bundle = {plugins:[eciPlugin()],entryPoints:["javascript/src/index.ts"], bundle:true, minify:true};
 const library = await build({...bundle,metafile:true,format:"esm",outfile:"javascript/dist/index.js"});
 await build({...bundle,format:"iife",globalName:"ImprintQR",outfile:"javascript/dist/imprintqr.min.js"});
-compile("--noEmit","--jsx","react-jsx","website/main.tsx","website/worker.ts");
+compile("--noEmit","--resolveJsonModule","--jsx","react-jsx","website/main.tsx","website/worker.ts");
 mkdirSync("dist",{recursive:true});
 const site = await build({metafile:true,entryPoints:["website/main.tsx","website/worker.ts"],bundle:true,minify:true,jsx:"automatic",outdir:"dist"});
 copyFileSync("website/favicon.svg","dist/favicon.svg");
@@ -35,3 +35,5 @@ writeFileSync("dist/index.html", readFileSync("website/index.html","utf8")
   .replace("<head>", '<head><meta name="studio-worker" content="./' + assetUrl("worker.js") + '">')
   .replace("favicon.svg", assetUrl("favicon.svg"))
   .replace("</head>", `<link rel="stylesheet" href="./${assetUrl("main.css")}"></head>`));
+
+await import("./website/resources.mjs");

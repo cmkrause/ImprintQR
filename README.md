@@ -4,6 +4,8 @@ Create QR codes with lettering people can read before they scan. For example, a 
 
 **Development preview.** Try [ImprintQR Studio](https://cmkrause.github.io/ImprintQR/) or install locally from this repository. Registry releases are pending. Test your finished design at its intended size on real devices.
 
+[Examples](https://cmkrause.github.io/ImprintQR/examples.html) · [Guide](https://cmkrause.github.io/ImprintQR/guide.html) · [Developer reference](https://cmkrause.github.io/ImprintQR/developers.html) · [About](https://cmkrause.github.io/ImprintQR/about.html)
+
 ## Python
 
 From the repository root, run `python -m pip install ./python` in a virtual environment (Python 3.10+).

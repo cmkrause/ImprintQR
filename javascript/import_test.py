@@ -115,7 +115,10 @@ with TemporaryDirectory() as directory:
 
         def serve(route):
             name = route.request.url.split("?", 1)[0].split("/")[-1] or "index.html"
-            if name in ["index.html", "main.js", "worker.js", "main.css", "favicon.svg", "logo.svg"]:
+            if name in {"index.html", "main.js", "worker.js", "main.css", "favicon.svg", "logo.svg",
+                        "examples.html", "guide.html", "developers.html", "about.html"} or re.fullmatch(
+                r"example-[a-z-]+\.svg", name
+            ):
                 route.fulfill(path="dist/" + name)
             else:
                 route.abort()
@@ -253,5 +256,17 @@ with TemporaryDirectory() as directory:
         assert page.locator("dl").count() == 0
         assert page.get_by_label("Hex color for line 1").input_value() == "#202020"
         assert page.locator('input[name=mode]:checked').input_value() == "outline"
+        for slug in ["guide", "developers", "about", "examples"]:
+            page.goto(f"http://studio.local/ImprintQR/{slug}.html")
+            assert page.evaluate("document.documentElement.scrollWidth") <= 390
+            assert page.locator('nav [aria-current="page"]').inner_text().lower() == slug
+        page.select_option("select", "lines")
+        assert page.locator("article:visible").count() == 2
+        page.locator("article").filter(has_text="Class check-in").get_by_text("Edit in Studio").click()
+        page.wait_for_selector("canvas")
+        assert page.input_value("#destination") == "https://example.com/check-in"
+        assert page.get_by_label("Line 1", exact=True).input_value() == "CHECK"
+        assert page.get_by_label("Line 2", exact=True).input_value() == "IN"
+        assert page.locator('input[name=mode]:checked').input_value() == "lines"
         browser.close()
 print("Mismatch, recovery, malformed imports and Studio checks passed")

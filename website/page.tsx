@@ -12,6 +12,7 @@ import {
   type Preferences,
 } from "./preferences";
 import { fileStem, importProblem } from "./files";
+import examples from "./examples.json";
 import { samples } from "./samples";
 
 interface EditorLine {
@@ -25,6 +26,20 @@ const MODES: Array<{ value: BackgroundMode; label: string; description: string }
   { value: "outline", label: "Outline", description: "A tight silhouette around the text" },
 ];
 
+// Only accept a known example ID. Never import destinations from query parameters.
+const exampleId = new URLSearchParams(location.search).get("example");
+const example = examples.find((item) => item.id === exampleId);
+function Resources() {
+  return (
+    <div className="resources">
+      {["Examples", "Guide", "Developers", "About"].map((label) => (
+        <a key={label} target="_blank" rel="noopener" href={"./" + label.toLowerCase() + ".html"}>
+          {label}
+        </a>
+      ))}
+    </div>
+  );
+}
 export default function Home() {
   const [filename, setFilename] = useState("");
   const [incoming, setIncoming] = useState<File | null>(null);
@@ -44,12 +59,18 @@ export default function Home() {
     setColorDraft(value);
     if (validColor.test(value)) updatePreferences({ color: value });
   }
-  const [url, setUrl] = useState("https://example.com");
-  const [lines, setLines] = useState<EditorLine[]>([
-    { id: "sample-1", text: "SCAN", color: prefs.color },
-    { id: "sample-2", text: "ME", color: prefs.color },
-  ]);
-  const [mode, setMode] = useState<BackgroundMode>(prefs.background);
+  const [url, setUrl] = useState(example?.data ?? "https://example.com");
+  const [lines, setLines] = useState<EditorLine[]>(() =>
+    example
+      ? example.imprint.map((text, i) => ({ id: "example-" + i, text, color: example.colors[i] }))
+      : [
+          { id: "sample-1", text: "SCAN", color: prefs.color },
+          { id: "sample-2", text: "ME", color: prefs.color },
+        ],
+  );
+  const [mode, setMode] = useState<BackgroundMode>(
+    (example?.background as BackgroundMode) ?? prefs.background,
+  );
   const [result, setResult] = useState<Preview | null>(null);
 
   const [warning, setWarning] = useState<{
@@ -128,6 +149,7 @@ export default function Home() {
           const qr = data.preview;
           if (job.kind === "open") {
             const { encoding, minVersion, maxVersion, minErrorCorrection, scale, border } = qr;
+            if (example) history.replaceState(null, "", location.pathname);
             setFilename(fileStem(job.file.name));
             setDirty(false);
             setScale(scale);
@@ -289,6 +311,7 @@ export default function Home() {
     dialog.current?.close();
     changed();
     setDirty(false);
+    if (example) history.replaceState(null, "", location.pathname);
     setFilename("");
     setUrl("");
     setSource(null);
@@ -696,11 +719,7 @@ export default function Home() {
           <Icon id="lock" />
           Your designs stay in this browser.
         </span>
-        <div>
-          <a href="https://github.com/cmkrause/ImprintQR">GitHub</a>
-          <a href="./LICENSE">License</a>
-          <a href="./THIRD_PARTY_NOTICES.txt">Credits</a>
-        </div>
+        <Resources />
       </footer>
       <dialog
         onClose={() => {
@@ -844,6 +863,7 @@ export default function Home() {
           </>
         ) : (
           <>
+            <Resources />
             <h3>Make a QR code</h3>
             <p>
               Enter a destination, then add the words people will see. Turn off lettering for a standard code.

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "menu",
+    "title": "Restaurant menu",
+    "data": "https://example.com/menu",
+    "imprint": ["MENU"],
+    "colors": ["#17482f"],
+    "background": "block",
+    "tip": "A single word leaves room for large, legible squares on a table card."
+  },
+  {
+    "id": "check-in",
+    "title": "Class check-in",
+    "data": "https://example.com/check-in",
+    "imprint": ["CHECK", "IN"],
+    "colors": ["#15335a", "#9b3522"],
+    "background": "lines",
+    "tip": "Separate line backgrounds leave more of the pattern beside the shorter word."
+  },
+  {
+    "id": "try-it",
+    "title": "Product demo",
+    "data": "https://example.com/demo",
+    "imprint": ["TRY", "IT"],
+    "colors": ["#181818", "#181818"],
+    "background": "outline",
+    "tip": "Look at the edges of the Y. The background narrows as the letter does."
+  },
+  {
+    "id": "room",
+    "title": "Room label",
+    "data": "Science Hall, Room 204",
+    "imprint": ["204"],
+    "colors": ["#47345d"],
+    "background": "block",
+    "tip": "Scan for the full room name without opening a website."
+  },
+  {
+    "id": "map",
+    "title": "Trail map",
+    "data": "https://example.com/map",
+    "imprint": ["TRAIL", "MAP"],
+    "colors": ["#1b4840", "#1b4840"],
+    "background": "lines",
+    "tip": "Two short lines keep the label compact and centered."
+  },
+  {
+    "id": "logo",
+    "title": "Studio logo",
+    "data": "ImprintQR",
+    "imprint": ["QR"],
+    "colors": ["#000000"],
+    "background": "block",
+    "tip": "The two letters identify the symbol. Scanning reveals the project name."
+  }
+]
