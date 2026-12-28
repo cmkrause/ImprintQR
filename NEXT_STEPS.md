@@ -1,6 +1,8 @@
 # ImprintQR next steps
 
-[4I.4d.1–2](experiments/alignment/) found several distinct failure mechanisms. For 4I.4d.3, test alternate masks on the same versions with intact lettering and fixed placement, then adjacent versions where needed. Track losses on previously successful designs, rotations, both SDKs and generation time. Separately test Model 2 filtering across supported validator versions. Keep the original legacy reader results separate from the experimental correction.
+[4I.4d.3–5](experiments/alternatives/) found a passing same-version mask for nine of ten difficult designs across both SDKs and every tested condition. Keep selection 0.7. For 4I.4d.6, evaluate cheap mask ranking features on broader development inputs, grouping splits by payload. Compare against current selection on both previously successful and difficult cases, including rotations and fixed-width blur. Preserve text, correction reserve, and version limits. Treat 877 separately. Keep broad multiple-code detection on import. Freeze any proposed rule before 4I.5 confirmation.
+
+[4I.4d.1–2](experiments/alignment/) isolates alignment interference and two sources of incorrect reader output.
 
 [4I.4c](experiments/density/) suggests testing at four captured pixels per module. Neither proposed target consistently reached 99%. Check physical scans before turning the heuristic into Studio guidance.
 
