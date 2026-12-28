@@ -1,28 +1,46 @@
 name: Replay Vision on archived mobile inputs
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/vision-replay.yml']
   workflow_dispatch:
     inputs:
       stress:
         required: true
         type: string
+      shard:
+        type: choice
+        options: [all, '0', '1', '2', '3']
+        default: all
       probes:
-        required: true
+        required: false
         type: string
 permissions:
   contents: read
   actions: read
 jobs:
   replay:
+    env:
+      SHARD: ${{ inputs.shard || '1' }}
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - if: inputs.shard != 'all'
+        uses: actions/download-artifact@v4
+        with:
+          name: inputs-${{ env.SHARD }}
+          path: inputs-${{ env.SHARD }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.stress || '52332862266' }}
+      - if: inputs.shard == 'all'
+        uses: actions/download-artifact@v4
         with:
           pattern: inputs-*
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.stress }}
-      - uses: actions/download-artifact@v4
+          run-id: ${{ inputs.stress || '52332862266' }}
+      - if: inputs.shard == 'all' && inputs.probes != ''
+        uses: actions/download-artifact@v4
         with:
           name: inputs-4
           path: inputs-4
@@ -30,10 +48,15 @@ jobs:
           run-id: ${{ inputs.probes }}
       - run: |
           swiftc -O experiments/paired/vision.swift -o scan
-          for i in 0 1 2 3 4; do
+          if [ "$SHARD" = all ]; then
+            shards=$(ls -d inputs-? | cut -d- -f2)
+          else
+            shards=$SHARD
+          fi
+          for i in $shards; do
             tar xf "inputs-$i/inputs.tar" -C "inputs-$i"
           done
-          printf '%s\n' 4 0 1 2 3 | xargs -P 3 -n 1 sh -ec '
+          printf '%s\n' $shards | xargs -P 3 -n 1 sh -ec '
             cd "inputs-$1"
             ../scan .
             cut -f1 cases.tsv > expected
@@ -44,6 +67,6 @@ jobs:
           ' replay
       - uses: actions/upload-artifact@v4
         with:
-          name: vision-replay
+          name: vision-${{ env.SHARD }}
           path: vision-*.csv
           if-no-files-found: error
