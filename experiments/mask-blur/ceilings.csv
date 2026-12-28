@@ -1,0 +1,5 @@
+sdk,condition,n,current,eligible,any_positive_margin,any_mask
+mlkit,clean,150,147,149,150,150
+mlkit,blur,150,84,107,125,128
+vision,clean,150,150,150,150,150
+vision,blur,150,139,147,150,150

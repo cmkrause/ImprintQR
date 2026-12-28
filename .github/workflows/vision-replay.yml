@@ -1,8 +1,5 @@
 name: Replay Vision on archived mobile inputs
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/vision-replay.yml']
   workflow_dispatch:
     inputs:
       stress:
@@ -21,7 +18,7 @@ permissions:
 jobs:
   replay:
     env:
-      SHARD: ${{ inputs.shard || '1' }}
+      SHARD: ${{ inputs.shard }}
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
@@ -32,13 +29,13 @@ jobs:
           name: inputs-${{ env.SHARD }}
           path: inputs-${{ env.SHARD }}
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.stress || '52332862266' }}
+          run-id: ${{ inputs.stress }}
       - if: inputs.shard == 'all'
         uses: actions/download-artifact@v4
         with:
           pattern: inputs-*
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.stress || '52332862266' }}
+          run-id: ${{ inputs.stress }}
       - if: inputs.shard == 'all' && inputs.probes != ''
         uses: actions/download-artifact@v4
         with:

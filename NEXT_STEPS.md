@@ -1,6 +1,8 @@
 # ImprintQR next steps
 
-[Phase 4I.1–3](experiments/mobile/) isolated the four clean ML Kit misses and aligned the two generators on all 1,000 cases with selection 0.7. Next evaluate mask selection and blur on dense URLs without altering the artwork. Keep the independent confirmation seed reserved.
+[4I.4a–b](experiments/mask-blur/) keeps selection 0.7. Next prioritize module size under blur and investigate persistent alignment failures 1150 and 1318 without changing the imprint. Reserve seed 492711 for independent confirmation and validate recommendations with real devices.
+
+[Phase 4I.1–3](experiments/mobile/) isolated the four clean ML Kit misses and aligned the two generators on all 1,000 cases with selection 0.7.
 
 [Phase 4H](experiments/paired/) found a measurable cost from lettering, especially at 144 pixels. Next compare actual phone scans on screens, projectors and paper at matched sizes. Keep seed 492711 untouched for confirmation after changes.
 
