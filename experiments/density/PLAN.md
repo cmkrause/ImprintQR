@@ -1,0 +1,7 @@
+# Phase 4I.4c · before SDK scans
+
+Selection 0.7 remains frozen. Use 100 new long links, 50 new attendance links, 20 new short links repeated at each exact version 6–10 with correction H, and six separate diagnostic cases. Use deterministic indices from 3000 onwards in the existing 4H generator. Reserve 492711 for confirmation.
+
+Sweep 2, 2.5, 2.75, 3, 3.5, 4 and 5 pixels per module with width rounded up, including four border modules per side. Use Gaussian radii 0, 0.55, 0.83 and 1.2 output pixels. Include fixed 144 and 192 pixel widths at radius 0.83, a half-pixel registration change at 3 and 4 at the two higher blur levels, and matched unlettered controls near the transition. Keep translation fixed within each payload except in the alternate registration probes.
+
+Primary comparisons on long links per SDK: 3 vs 2.5 pixels/module at 0.83, 4 vs 3 at 1.2, and 3 vs fixed 144 at 0.83. Use exact two-sided McNemar tests and Holm adjustment across all six tests. Report paired percentage-point changes and approximate 95% intervals. Treat payloads as units. Other comparisons descriptive. Show Wilson intervals for individual rates. Check whether 3 and 4 respectively reach 99% observed exact reads in each new natural group under both registrations. This is a screening criterion, not a guarantee. Assess version effects within the 20 repeated short payloads separately. Do not combine SDKs, repeated versions, registrations or failure-enriched cases into a single independent sample. No production changes.
