@@ -72,6 +72,15 @@ python "$d/parity.py" build/paired
 
 ## Platform checks
 
-The [separate workflow](../../.github/workflows/paired.yml) runs [Apple Vision](https://developer.apple.com/documentation/vision/vndetectbarcodesrequest) on macOS and [Google ML Kit](https://developers.google.com/ml-kit/vision/barcode-scanning/android) 17.3.0 on an Android API 35 emulator. Each uses QR-only detection on the 3,000 clean I, N and M images and compares returned strings with the exact original. [Run and CSV artifacts](https://github.com/cmkrause/ImprintQR/actions/runs/52234952420). These checks are outside the 12-reader panel. A pending or failed job supplies no accuracy estimate.
+The [separate workflow](../../.github/workflows/paired.yml) runs [Apple Vision](https://developer.apple.com/documentation/vision/vndetectbarcodesrequest) on macOS and [Google ML Kit](https://developers.google.com/ml-kit/vision/barcode-scanning/android) 17.3.0 on an Android API 35 emulator. Each uses QR-only detection on the 3,000 clean I, N and M images and compares returned strings with the exact original. [Run and CSV artifacts](https://github.com/cmkrause/ImprintQR/actions/runs/52234952420). These checks are outside the 12-reader panel.
 
 Neither [Apple's Camera instructions](https://support.apple.com/en-us/102680) nor [Google's Pixel instructions](https://support.google.com/pixelphone/answer/16561572?hl=en) establish that these developer APIs reproduce the camera apps. Test actual devices at matched physical sizes, under normal and challenging conditions, including projector, print and screen. Randomize presentation order and record first-read success, time to read and exact content.
+
+| Clean platform test | Imprinted | Ordinary | Matched grid | Exact McNemar p vs either |
+|---|---:|---:|---:|---:|
+| [Vision revision 4, macOS 15.8.3](vision.csv) | 1,000/1,000 | 1,000/1,000 | 1,000/1,000 | 1 (no discordant pairs) |
+| [ML Kit on Android](mlkit.csv) | 996/1,000 | 1,000/1,000 | 1,000/1,000 | .125 |
+
+No platform returned a nonmatching value or reported a processing error. ML Kit returned no result for imprinted IDs 142 and 877 (attendance) and 811 and 910 (long links). All four matched-grid counterparts passed. Preserve these IDs as regression cases. The tests are exploratory. Four losses and zero wins are insufficient to reject equal success at 5%. Vision’s perfect sample does not guarantee perfect future results.
+
+Run `python experiments/paired/platforms.py` to regenerate [paired counts and p-values](platforms.csv) from the archived CSVs. For fresh platform outputs run the QR platform comparison workflow, extract both CSVs into this directory in a separate checkout, then rerun the analysis.

@@ -1,0 +1,5 @@
+platform,control,both,imprint_only,control_only,neither,gap_pp,p_two_sided
+mlkit,N,996,0,4,0,-0.4,0.125
+mlkit,M,996,0,4,0,-0.4,0.125
+vision,N,1000,0,0,0,0.0,1
+vision,M,1000,0,0,0,0.0,1
