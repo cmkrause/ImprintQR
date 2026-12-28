@@ -1,4 +1,4 @@
-"""Payload-grouped selection followed by a fresh paired scan challenge."""
+"""Phase 4I.4d.9–10. Payload-grouped selection followed by a fresh paired scan challenge."""
 import csv
 import sys
 from pathlib import Path

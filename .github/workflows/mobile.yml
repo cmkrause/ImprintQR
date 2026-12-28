@@ -102,12 +102,7 @@ jobs:
           cut -f1 experiments/paired/android/src/main/assets/cases.tsv > expected
           tail -n +2 ${{ matrix.suite }}.csv | cut -d, -f1 > actual
           diff expected actual
-          ! grep -q ',E
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.suite }}-${{ matrix.shard }}
-          path: ${{ matrix.suite }}.csv
- ${{ matrix.suite }}.csv
+          ! grep -q ',E$' ${{ matrix.suite }}.csv
           if [ "${{ inputs.mode || 'prediction' }}" = prediction ]; then
             echo "READS $(tail -n +2 ${{ matrix.suite }}.csv | cut -d, -f2 | tr -d '\r\n')"
           fi
