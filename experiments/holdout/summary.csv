@@ -1,0 +1,13 @@
+reader,orientation,group,pairs,I,M,N,gain_M,loss_M,gain_N,loss_N,I_lower_pct,paired_lower_pp
+vision,up,available,499,499,499,499,0,0,0,0,99.4015,-0.5985
+vision,up,retained,492,492,492,492,0,0,0,0,99.393,-0.607
+vision,up,recovered,7,7,7,7,0,0,0,0,65.1836,-34.8164
+vision,half,available,499,499,499,499,0,0,0,0,99.4015,-0.5985
+vision,half,retained,492,492,492,492,0,0,0,0,99.393,-0.607
+vision,half,recovered,7,7,7,7,0,0,0,0,65.1836,-34.8164
+mlkit,up,available,499,499,499,499,0,0,0,0,99.4015,-0.5985
+mlkit,up,retained,492,492,492,492,0,0,0,0,99.393,-0.607
+mlkit,up,recovered,7,7,7,7,0,0,0,0,65.1836,-34.8164
+mlkit,half,available,499,499,499,499,0,0,0,0,99.4015,-0.5985
+mlkit,half,retained,492,492,492,492,0,0,0,0,99.393,-0.607
+mlkit,half,recovered,7,7,7,7,0,0,0,0,65.1836,-34.8164
