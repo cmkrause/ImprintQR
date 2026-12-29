@@ -1,0 +1,17 @@
+sdk,group,mode,max_extra,n,available_k,missed,missed_with_option,recovered,first_swap_losses,larger_recovered_blur
+mlkit,attendance,blur,1,50,31,0,0,0,1,0
+mlkit,attendance,blur,2,50,19,0,0,0,1,0
+mlkit,attendance,clean,1,50,31,0,0,0,0,0
+mlkit,attendance,clean,2,50,19,0,0,0,0,0
+mlkit,long,blur,1,150,107,66,46,13,20,64
+mlkit,long,blur,2,150,83,66,46,21,20,64
+mlkit,long,clean,1,150,107,3,2,2,2,0
+mlkit,long,clean,2,150,83,3,2,2,2,0
+vision,attendance,blur,1,50,31,0,0,0,0,0
+vision,attendance,blur,2,50,19,0,0,0,0,0
+vision,attendance,clean,1,50,31,0,0,0,0,0
+vision,attendance,clean,2,50,19,0,0,0,0,0
+vision,long,blur,1,150,107,11,10,6,6,11
+vision,long,blur,2,150,83,11,10,7,6,11
+vision,long,clean,1,150,107,0,0,0,0,0
+vision,long,clean,2,150,83,0,0,0,0,0

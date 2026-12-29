@@ -1,5 +1,7 @@
 # ImprintQR next steps
 
+[4I.6](experiments/refinements/) replayed sizing and on-demand retries and matched all 16 clean misses to controls. Physical testing remains deferred. Prototype border-aware sizing first, then up to two reserve-preserving alternatives on explicit request. Retain selection 0.7. Freeze any proposed default change before fresh independent evaluation.
+
 [4I.5](experiments/confirmation/) used seed 492711. For 4I.6 compare the 16 clean Google misses and matched controls on phones, screens and paper, plus representative successes. Separate targeted diagnosis from estimates on an unselected sample. Prioritize long links, orientation and physical module size. Use a new independent sample after any future tuning.
 
 [4I.4d.9–11](experiments/prediction/) rejected the learned selector on fresh scans. Keep selection 0.7 for 4I.5. Predeclare the independent matched comparison, count rejected generations separately, and report clean misses by reader, orientation and payload length. Keep physical validation separate.
