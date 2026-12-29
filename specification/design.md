@@ -12,7 +12,7 @@ Example settings
 {
   "format": "imprintqr",
   "formatVersion": 1,
-  "algorithmVersion": "0.7",
+  "algorithmVersion": "0.8",
   "data": "https://example.com",
   "imprint": {
     "type": "text",

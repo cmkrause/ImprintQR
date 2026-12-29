@@ -2,7 +2,8 @@ import { pngPixels, svgPixels, DestinationMismatchError, UnverifiedDesignError }
 export { DestinationMismatchError, UnverifiedDesignError };
 import { png, svg, readPng, settings, dimensions, type RenderOptions } from "./design.js";
 export type { RenderOptions } from "./design.js";
-import { damage } from "./damage.js";
+import { alternatives } from "./recovery.js";
+import { damage, alignmentChanges } from "./damage.js";
 import jsQR from "jsqr";
 import type QRCodeTypes from "qrcode";
 
@@ -17,6 +18,8 @@ export interface GenerationProgress {
   attempts: number;
 }
 interface Candidate {
+  minimumReserve: number;
+  stream: number;
   weakestMargin: number;
   damagedCodewords: number;
   pixels: Uint8ClampedArray;
@@ -318,7 +321,7 @@ function normalize({ imprint, colors, background }: GenerateOptions) {
 }
 
 export class QRResult {
-  readonly algorithmVersion = "0.7";
+  readonly algorithmVersion = "0.8";
   readonly #pixels: Uint8ClampedArray;
   readonly version: number;
   readonly errorCorrection: string;
@@ -333,7 +336,7 @@ export class QRResult {
     readonly minVersion: number,
     readonly maxVersion: number,
     readonly minErrorCorrection: "H" | "Q" | "M" | "L",
-    readonly diagnostics: Readonly<{ weakestMargin: number | null; damagedCodewords: number }>,
+    readonly diagnostics: Readonly<{ weakestMargin: number | null; damagedCodewords: number; minimumReserve: number | null; alignmentChanges: number; encodingRecovered: boolean }>,
     readonly scale = 16,
     readonly border = 4,
   ) {
@@ -349,6 +352,13 @@ export class QRResult {
       Object.freeze(imprint);
     }
     Object.freeze(this);
+  }
+  get recommendedPixels() { return 4 * (this.moduleCount + 2*this.border); }
+  get preferredPixels() { return 6 * (this.moduleCount + 2*this.border); }
+  pixelsPerModule(width: number, height = width) {
+    if (![width,height].every(n => Number.isSafeInteger(n) && n > 0))
+      throw new ImprintError("Use positive integer pixel dimensions");
+    return Math.min(width,height)/(this.moduleCount + 2*this.border);
   }
   get pixels() {
     return this.#pixels.slice();
@@ -460,7 +470,10 @@ async function run(options: GenerateOptions, scale: number, border: number) {
       minVersion,
       maxVersion,
       minErrorCorrection,
-      Object.freeze({ weakestMargin: imprint ? q.weakestMargin : null, damagedCodewords: q.damagedCodewords }),
+      Object.freeze({ weakestMargin: imprint ? q.weakestMargin : null, damagedCodewords: q.damagedCodewords,
+        minimumReserve: imprint ? q.minimumReserve : null,
+        alignmentChanges: imprint ? alignmentChanges(q.version,q.pixels) : 0,
+        encodingRecovered: q.stream > 0 }),
       scale,
       border,
     );
@@ -532,56 +545,72 @@ async function run(options: GenerateOptions, scale: number, border: number) {
     }
     return true;
   };
-  for (let version = minimumVersion; version <= maxVersion && (anchor === undefined || version <= anchor + 3); version++)
-    for (const errorCorrection of ERROR_LEVELS.slice(0, floor + 1)) {
+  const search = async (version: number, errorCorrection: typeof ERROR_LEVELS[number],
+      streams: (string | QRCodeTypes.QRCodeSegment[])[], recovery: boolean) => {
       const candidates: Candidate[] = [];
-      for (let mask = 0; mask < 8; mask++) {
-        let qr: QRCodeTypes.QRCode;
-        try {
-          qr = QRCode.create(payload, {
-            version,
-            errorCorrectionLevel: errorCorrection,
-            maskPattern: mask as QRCodeTypes.QRCodeMaskPattern,
-          });
-        } catch (error) {
-          if (
-            error instanceof Error &&
-            /(code length overflow|amount of data is too big|cannot contain this amount of data|minimum version required)/i.test(
-              error.message,
+      for (const [index,source] of streams.entries()) {
+        for (let mask = 0; mask < 8; mask++) {
+          let qr: QRCodeTypes.QRCode;
+          try {
+            qr = QRCode.create(source, {
+              version,
+              errorCorrectionLevel: errorCorrection,
+              maskPattern: mask as QRCodeTypes.QRCodeMaskPattern,
+            });
+          } catch (error) {
+            if (
+              error instanceof Error &&
+              /(code length overflow|amount of data is too big|cannot contain this amount of data|minimum version required)/i.test(
+                error.message,
+              )
             )
-          )
-            break;
-          throw error;
+              break;
+            throw error;
+          }
+          const pixels = overlayMatrix(qr, overlay);
+          if (!pixels) continue;
+          attempts++;
+          onProgress?.({ version, errorCorrection, attempts });
+          const metrics = imprint ? damage(qr, pixels) : { weakestMargin: 1, damagedCodewords: 0 };
+          const minimumReserve = metrics.weakestMargin > 0
+            ? Math.min(metrics.weakestMargin,...extraThresholds.map(t=>damage(qr,pixels,t).weakestMargin))
+            : metrics.weakestMargin;
+          if (minimumReserve < 1 && metrics.weakestMargin > 0) metrics.weakestMargin=0;
+          candidates.push({ pixels, moduleCount: qr.modules.size, version, errorCorrection, mask, attempts,
+            minimumReserve, stream: recovery ? index+1 : 0, ...metrics });
+          await checkpoint();
         }
-        const pixels = overlayMatrix(qr, overlay);
-        if (!pixels) continue;
-        attempts++;
-        onProgress?.({ version, errorCorrection, attempts });
-        const metrics = imprint ? damage(qr, pixels) : { weakestMargin: 1, damagedCodewords: 0 };
-        if (metrics.weakestMargin > 0 &&
-            extraThresholds.some(t => damage(qr, pixels, t).weakestMargin < 1))
-          metrics.weakestMargin = 0; // Retain for the recovery baseline only.
-        const q = { pixels, moduleCount: qr.modules.size, version, errorCorrection, mask, attempts, ...metrics };
-        candidates.push(q);
-        await checkpoint();
       }
       candidates.sort((a,b) => b.weakestMargin - a.weakestMargin ||
-        a.damagedCodewords - b.damagedCodewords || a.mask - b.mask);
+        a.damagedCodewords - b.damagedCodewords || a.stream - b.stream || a.mask - b.mask);
       for (const q of candidates) {
         if (q.weakestMargin >= 1 && await verified(q)) return finish({...q, attempts});
       }
-      // Anchor at the original clean level before trying larger grids.
-      if (anchor === undefined) {
+      if (!recovery && anchor === undefined) {
         for (const q of candidates) {
-          if (await check(q, 4, 4)) {
-            anchor = version;
-            floor = ERROR_LEVELS.indexOf(errorCorrection);
+          if (await check(q,4,4)) {
+            anchor=version;
+            floor=ERROR_LEVELS.indexOf(errorCorrection);
             break;
           }
         }
-        if (anchor !== undefined) break;
       }
+  };
+  for (let version=minimumVersion; version<=maxVersion && (anchor===undefined || version<=anchor+3); version++) {
+    for (const ec of ERROR_LEVELS.slice(0,floor+1)) {
+      const result=await search(version,ec,[payload],false);
+      if (result) return result;
+      if (anchor===version) break;
     }
+  }
+  if (imprint && minimumVersion<=maxVersion && maxVersion<40 && encoding==="byte" &&
+      /^[\x00-\x7f]+$/.test(payloadText) && (anchor===undefined || maxVersion<=anchor+3)) {
+    const streams=alternatives(payloadText,maxVersion);
+    for (const ec of ERROR_LEVELS.slice(0,floor+1)) {
+      const result=await search(maxVersion,ec,streams,true);
+      if (result) return result;
+    }
+  }
   throw new ImprintError("No verified candidate within the size and correction limits", attempts ? "GENERATION" : "CAPACITY_EXCEEDED");
 }
 

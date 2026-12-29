@@ -708,6 +708,11 @@ export default function Home() {
                   ? "Includes settings so you can reopen this design."
                   : "Image only. Studio cannot reopen it for editing."}
               </p>
+              <p className="save-note">
+                {result.scale < 4 && "This export is below 4 pixels per module. "}
+                For screens, start at {result.recommendedPixels} px wide including the border.
+                Try {result.preferredPixels} px for more detail. Test at the intended distance.
+              </p>
               {prefs.details && (
                 <dl>
                   {Object.entries({
@@ -716,7 +721,11 @@ export default function Home() {
                     Mask: result.mask,
                     Matrix: result.moduleCount + " × " + result.moduleCount,
                     "Damaged codewords": result.diagnostics.damagedCodewords,
-                    "Minimum reserve": result.diagnostics.weakestMargin ?? "—",
+                    "Export px/module": result.scale,
+                    "Nominal reserve": result.diagnostics.weakestMargin ?? "—",
+                    "Minimum reserve": result.diagnostics.minimumReserve ?? "—",
+                    "Alignment changes": result.diagnostics.alignmentChanges,
+                    "Encoding recovery": result.diagnostics.encodingRecovered ? "Yes" : "No",
                     Algorithm: result.algorithmVersion,
                   }).map(([k, v]) => (
                     <div key={k}>

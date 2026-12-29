@@ -19,7 +19,7 @@ with TemporaryDirectory() as directory:
     svg = q.to_svg()
     saved = re.search(r'<metadata id="imprintqr">(.+?)</metadata>', svg)[1]
     settings = json.loads(base64.b64decode(saved))
-    assert settings["formatVersion"] == 1 and settings["algorithmVersion"] == "0.7"
+    assert settings["formatVersion"] == 1 and settings["algorithmVersion"] == "0.8"
     assert "profile" not in settings
     unsupported = dict(settings, formatVersion=2)
     encoded = base64.b64encode(json.dumps(unsupported).encode()).decode()
@@ -149,6 +149,8 @@ with TemporaryDirectory() as directory:
         page.keyboard.press("Escape")
         page.reload()
         page.get_by_text("QR version", exact=True).wait_for()
+        page.get_by_text("Encoding recovery", exact=True).wait_for()
+        page.get_by_text(re.compile(r"For screens, start at [0-9]+ px wide")).wait_for()
         page.get_by_label("Move line 1 down").click()
         page.wait_for_function('document.activeElement.getAttribute("aria-label") === "Line 2"')
         assert page.get_by_label("Line 1", exact=True).input_value() == "ME"

@@ -178,7 +178,7 @@ ${[
   .join("")}
 </tbody></table>
 <p>Use integer sizes. The output side is (grid width + twice the border) × scale, up to 8,192 pixels. The library selects a mask and correction level within the allowed limits.</p></section>
-<section id="results"><h2>Results and errors</h2><p>Read the selected <code>version</code>, <code>mask</code> and <code>error_correction</code> (JavaScript <code>errorCorrection</code>) from the result. Expect a Python exception or rejected JavaScript generation promise if no validated design fits. Shorten the imprint or relax the version limit before retrying.</p>
+<section id="results"><h2>Results and errors</h2><p>Read the selected <code>version</code>, <code>mask</code> and <code>error_correction</code> (JavaScript <code>errorCorrection</code>) from the result. For screen width including the border, use <code>recommended_pixels</code> or <code>recommendedPixels</code> for four pixels per module and <code>preferred_pixels</code> or <code>preferredPixels</code> for six. With a maximum version below 40, failed lettered ASCII destinations in byte mode can retry alternate segmentations automatically. Expect a Python exception or rejected JavaScript generation promise if no validated design fits. Shorten the imprint or relax the version limit before retrying.</p>
 <p>Native PNG and SVG exports include editable settings by default. Set <code>metadata</code> to false to omit them. Regeneration preserves the design intent but can change individual squares. The two implementations may produce different patterns.</p>
 <a href="${repo}/blob/main/specification/algorithm.md">Algorithm specification</a> · <a href="${repo}/blob/main/specification/design.md">Editable file format</a></section>`,
 );

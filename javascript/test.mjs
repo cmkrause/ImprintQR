@@ -23,10 +23,10 @@ const amber = await generate({
 assert.deepEqual([amber.version, amber.errorCorrection, amber.mask], [5, "H", 2]);
 const byte = await generate(options);
 assert.equal(byte.version,5);
-assert.deepEqual(Object.keys(byte.diagnostics).sort(),["damagedCodewords","weakestMargin"]);
+assert.deepEqual(Object.keys(byte.diagnostics).sort(),["alignmentChanges","damagedCodewords","encodingRecovered","minimumReserve","weakestMargin"]);
 const settings=JSON.parse(Buffer.from(byte.toSVG().match(/<metadata id="imprintqr">([^<]+)/)[1],"base64").toString());
 assert.equal(settings.formatVersion,1);
-assert.equal(settings.algorithmVersion,"0.7");
+assert.equal(settings.algorithmVersion,"0.8");
 assert(!("profile" in settings));
 assert.deepEqual(byte, await generate({...options,encoding:"byte"}));
 for (const invalid of [{data:""}, {colors:[]}, {encoding:"invalid"}, {profile:"fast"}])
@@ -90,4 +90,22 @@ for (let y=0; y<side; y++) {
     for (let k=0;k<3;k++)
       assert.equal(raw[start+1+3*x+k],inside?pixels[src+k]:255);
   }
+}
+
+const compact = await generate({
+  data:"https://example.org/menu/0",imprint:"2027",background:"outline",
+  colors:"#1b4840",maxVersion:4,minErrorCorrection:"H",
+});
+assert(compact.diagnostics.encodingRecovered);
+assert.deepEqual([compact.version,compact.errorCorrection,compact.mask,compact.diagnostics.minimumReserve],[4,"H",0,1]);
+assert.equal(sized.recommendedPixels,(sized.moduleCount+10)*4);
+assert.equal(sized.pixelsPerModule(500,sized.preferredPixels),6);
+assert.throws(()=>sized.pixelsPerModule(0));
+assert(!byte.diagnostics.encodingRecovered);
+for (const {data,mask} of JSON.parse(readFileSync("test-vectors/recovery.json"))) {
+  const opts = {data,maxVersion:4,minErrorCorrection:"H"};
+  const q = await generate({...opts,imprint:"A"});
+  assert.deepEqual([q.version,q.errorCorrection,q.mask,q.diagnostics.encodingRecovered],[4,"H",mask,true]);
+  await assert.rejects(generate(opts), {code:"CAPACITY_EXCEEDED"});
+  await assert.rejects(generate({...opts,data:data+"é",imprint:"A"}), {code:"CAPACITY_EXCEEDED"});
 }

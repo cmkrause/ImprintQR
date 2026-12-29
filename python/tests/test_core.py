@@ -15,6 +15,31 @@ class TestGeneration(unittest.TestCase):
                 core._bitmap_resource.__wrapped__()
         self.assertEqual(core._bitmap_resource()["formatVersion"], 1)
 
+    def test_constrained_recovery(self):
+        q = generate("https://example.org/menu/0", "2027", background="outline",
+                     colors="#1b4840", max_version=4, min_error_correction="H", border=5)
+        self.assertTrue(q.diagnostics.encoding_recovered)
+        self.assertEqual((q.version, q.error_correction, q.mask, q.diagnostics.minimum_reserve),
+                         (4, "H", 0, 1))
+        self.assertEqual(q.recommended_pixels, (q.module_count + 10) * 4)
+        self.assertEqual(q.pixels_per_module(500, q.preferred_pixels), 6)
+        with self.assertRaises(ValueError):
+            q.pixels_per_module(0)
+
+    def test_segment_modes(self):
+        from imprintqr import CapacityError
+        path = Path(__file__).resolve().parents[2] / "test-vectors/recovery.json"
+        opts = dict(max_version=4, min_error_correction="H")
+        for case in json.loads(path.read_text()):
+            data = case["data"]
+            q = generate(data, "A", **opts)
+            self.assertTrue(q.diagnostics.encoding_recovered)
+            self.assertEqual((q.version, q.error_correction, q.mask), (4, "H", case["mask"]))
+            with self.assertRaises(CapacityError):
+                generate(data, **opts)
+            with self.assertRaises(CapacityError):
+                generate(data + "é", "A", **opts)
+
     def test_vectors(self):
         path = Path(__file__).resolve().parents[2] / "test-vectors/cases.json"
         for case in json.loads(path.read_text()):
@@ -47,7 +72,7 @@ class TestGeneration(unittest.TestCase):
         url = "https://example.com/café/東京"
         qr = generate(url, "CAFE", colors="#0054a4", background="lines")
         self.assertEqual(qr.version, 5)
-        self.assertEqual(set(vars(qr.diagnostics)), {"weakest_margin", "damaged_codewords"})
+        self.assertEqual(set(vars(qr.diagnostics)), {"weakest_margin", "damaged_codewords", "minimum_reserve", "alignment_changes", "encoding_recovered"})
         self.assertEqual(zxingcpp.read_barcode(qr.image).text, url)
         with self.assertRaises(ValueError):
             generate(url, "A", encoding="invalid")

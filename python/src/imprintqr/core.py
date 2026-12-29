@@ -19,11 +19,12 @@ from qrcode.exceptions import DataOverflowError
 import segno
 import zxingcpp
 from .damage import damage
+from .recovery import alternatives
 from PIL import Image, ImageColor, ImageFilter
 
 _EC_LEVELS = ("H", "Q", "M", "L")
 
-ALGORITHM_VERSION = "0.7"
+ALGORITHM_VERSION = "0.8"
 
 
 class InvalidOptionError(ValueError):
@@ -94,6 +95,9 @@ def _size(scale, border, n=177):
 class Diagnostics:
     weakest_margin: int | None = None
     damaged_codewords: int = 0
+    minimum_reserve: int | None = None
+    alignment_changes: int = 0
+    encoding_recovered: bool = False
 
 
 @dataclass(frozen=True)
@@ -117,6 +121,22 @@ class QRResult:
     @property
     def module_count(self):
         return len(self.matrix)
+
+    @property
+    def recommended_pixels(self):
+        return (self.module_count + 2 * self.border) * 4
+
+    @property
+    def preferred_pixels(self):
+        return (self.module_count + 2 * self.border) * 6
+
+    def pixels_per_module(self, width, height=None):
+        """Effective placement pitch including the quiet zone."""
+        if height is None:
+            height = width
+        if any(type(n) is not int or n < 1 for n in (width, height)):
+            raise InvalidOptionError("Use positive integer pixel dimensions")
+        return min(width, height) / (self.module_count + 2 * self.border)
 
     @property
     def image(self):
@@ -601,6 +621,18 @@ def _byte_symbol(data, version, error):
     return qr
 
 
+def _segments(parts, version, error):
+    level = getattr(qrcode.constants, "ERROR_CORRECT_" + error)
+    qr = qrcode.QRCode(version=version, border=0, error_correction=level)
+    for mode, text in parts:
+        if len(text) >= 1 << qrcode.util.length_in_bits(mode, version):
+            raise DataOverflowError("Segment exceeds character count field")
+        qr.add_data(QRData(text.encode(), mode=mode))
+    for mask in range(8):
+        qr.makeImpl(False, mask)
+        yield qr.modules
+
+
 def _masks(data, version, error, encoding):
     """Share encoded data and parity within one byte-mode level only."""
     if encoding == "auto":
@@ -681,11 +713,22 @@ def generate(
         min_fit = 1
     attempts = 0
 
-    def finish(matrix, mask, margin, words, version, error):
+    def finish(matrix, mask, margin, words, version, error, minimum, recovered):
+        changes = 0
+        if imprint:
+            for y in qrcode.util.pattern_position(version):
+                for x in qrcode.util.pattern_position(version):
+                    if (x, y) in ((6,6), (6,len(matrix)-7), (len(matrix)-7,6)):
+                        continue
+                    for dy in range(-2, 3):
+                        for dx in range(-2, 3):
+                            r, g, b = matrix[y+dy][x+dx]
+                            dark = 299*r + 587*g + 114*b < 128000
+                            changes += dark != (max(abs(dx),abs(dy)) != 1)
         return QRResult(
             tuple(map(tuple, matrix)), data, imprint, version, error, mask, attempts,
             encoding, min_version, max_version, min_error_correction,
-            Diagnostics(margin if imprint else None, words), scale, border,
+            Diagnostics(margin if imprint else None, words, minimum if imprint else None, changes, recovered), scale, border,
         )
 
     # Test ambiguous ink at both ends of a ±32 luminance range.
@@ -695,17 +738,11 @@ def generate(
         if any((y < t) != (y < 128000) for y in inks)
     ]
 
-    # Anchor recovery at the first level that passes the original clean check.
-    # A weak imprint must not silently trade correction for a smaller grid.
-    floor = _EC_LEVELS.index(min_error_correction)
-    anchor = None
-    for version in range(max(min_version, min_fit), max_version + 1):
-        if anchor is not None and version > anchor + 3:
-            break
-        for error in _EC_LEVELS[:floor + 1]:
-            candidates = []
-            reference = {}
-            grids = _masks(data, version, error, encoding)
+    def search(version, error, streams, recovered):
+        nonlocal attempts
+        candidates = []
+        reference = {}
+        for order, grids in enumerate(streams):
             for mask in range(8):
                 try:
                     raw = next(grids)
@@ -717,20 +754,41 @@ def generate(
                 _size(scale, border, len(matrix))
                 attempts += 1
                 margin, words = damage(raw, matrix, version, error) if imprint else (1, 0)
-                if margin > 0 and any(
-                    damage(raw, matrix, version, error, t)[0] < 1 for t in extra_thresholds
-                ):
-                    margin = 0  # Retain for the recovery baseline only.
-                candidates.append((-margin, words, mask, matrix))
-            for neg, words, mask, matrix in sorted(candidates):
-                if neg < 0 and _verified(matrix, data, scale, border, bool(imprint), reference, mask):
-                    return finish(matrix, mask, -neg, words, version, error)
-            if anchor is None and any(
-                reference[m] if m in reference else _decodes_exactly(_render(grid), data)
-                for _, _, m, grid in candidates
-            ):
+                minimum = min([margin] + [damage(raw, matrix, version, error, t)[0]
+                                          for t in extra_thresholds]) if margin > 0 else margin
+                if minimum < 1:
+                    margin = min(0, margin)
+                candidates.append((-margin, words, order, mask, matrix, minimum))
+        for neg, words, _, mask, matrix, minimum in sorted(candidates):
+            if neg < 0 and _verified(matrix, data, scale, border, bool(imprint), reference, mask):
+                return finish(matrix, mask, -neg, words, version, error, minimum, recovered), False
+        clean = not recovered and anchor is None and any(
+            reference[m] if m in reference else _decodes_exactly(_render(grid), data)
+            for _, _, _, m, grid, _ in candidates)
+        return None, clean
+
+    # Anchor recovery at the first level that passes the original clean check.
+    # A weak imprint must not silently trade correction for a smaller grid.
+    floor = _EC_LEVELS.index(min_error_correction)
+    anchor = None
+    for version in range(max(min_version, min_fit), max_version + 1):
+        if anchor is not None and version > anchor + 3:
+            break
+        for error in _EC_LEVELS[:floor + 1]:
+            result, clean = search(version, error, [_masks(data, version, error, encoding)], False)
+            if result:
+                return result
+            if clean:
                 anchor, floor = version, _EC_LEVELS.index(error)
                 break
+    if (imprint and max_version < 40 and encoding == "byte" and data.isascii()
+            and (anchor is None or max_version <= anchor + 3)):
+        streams = list(alternatives(data, max_version))
+        for error in _EC_LEVELS[:floor + 1]:
+            result, _ = search(max_version, error, [
+                _segments(parts, max_version, error) for parts in streams], True)
+            if result:
+                return result
     if not attempts:
         raise CapacityError("Data exceeds permitted capacity")
     raise GenerationError("No verified candidate within the size and correction limits")

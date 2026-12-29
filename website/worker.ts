@@ -15,6 +15,8 @@ export type Job =
 
 export type Preview = Pick<
   QRResult,
+  | "recommendedPixels"
+  | "preferredPixels"
   | "moduleCount"
   | "scale"
   | "border"
@@ -60,7 +62,9 @@ self.onmessage = async ({ data: { id, job } }: MessageEvent<{ id: number; job: J
     drawResult(canvas, qr);
     const image = canvas.transferToImageBitmap();
     current = { revision: id, qr };
-    worker.postMessage({ id, preview: { ...qr, image, revision: id } }, [image]);
+    worker.postMessage({ id, preview: {
+      ...qr, image, revision: id, recommendedPixels: qr.recommendedPixels, preferredPixels: qr.preferredPixels,
+    } }, [image]);
   } catch (e) {
     const warning =
       e instanceof DestinationMismatchError

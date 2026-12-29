@@ -74,7 +74,7 @@ Lettered calls support `colors`, `background` and `encoding`. JavaScript also su
 
 ## Development
 
-[Selection 0.7](specification/algorithm.md) reserves at least one correctable codeword per block at three brightness thresholds for text designs. Each library verifies with its own decoder at several scales and rechecks PNG and SVG exports at the requested size. If a grid fails, recovery may add up to three versions within your limits. Each adds four modules per side. Keep the module size constant to preserve physical lettering size. Use a maximum version when space is limited. Generation fails explicitly if no verified candidate fits. [Development results](experiments/resilience/production.md) cover software checks only. Test real displays and prints before distribution.
+[Selection 0.8](specification/algorithm.md) reserves at least one correctable codeword per block at three brightness thresholds for text designs. Each library verifies with its own decoder at several scales and rechecks PNG and SVG exports at the requested size. If a grid fails, recovery may add up to three versions within your limits. Each adds four modules per side. Keep the module size constant to preserve physical lettering size. Use a maximum version when space is limited. If a lettered ASCII payload still fails in byte mode under a version ceiling below 40, the generator can try up to five alternate segmentations at that ceiling. It preserves the exact destination, lettering and correction floor. Generation fails explicitly if no verified candidate fits. [Development results](experiments/resilience/production.md) cover software checks only. Test real displays and prints before distribution.
 
 - To run browser compatibility checks after building, install Playwright with `python -m pip install playwright`, run `python -m playwright install chromium`, then `python javascript/browser_test.py` and `python javascript/interop_test.py`.
 - [Specification](specification/algorithm.md) covers layout, candidate search and validation.
@@ -139,14 +139,18 @@ Python takes positional `data` and `imprint`, then keyword-only options. JavaScr
 | min_version | minVersion | Smallest allowed version, default 1 |
 | max_version | maxVersion | Largest allowed version, default 40 |
 | min_error_correction | minErrorCorrection | L (default), M, Q or H |
-| encoding | encoding | byte (default) uses one UTF-8 segment with ECI 26 for non-ASCII data. auto allows encoder-specific segmentation |
+| encoding | encoding | byte (default) starts with one UTF-8 segment with ECI 26 for non-ASCII data. auto allows encoder-specific segmentation |
 
 Supply styling alongside a string or list, or inside the structured imprint. Mixing both forms is an error. When changing the number of lines in a saved design, supply matching colors. Both generate functions accept `scale` and `border`. Scale defaults to 16 pixels per module and border to four modules. Use positive integer scales and borders of at least four. The export limit is 8192 pixels per side.
 
-Results include version, mask, error correction, module count, validation attempts and algorithm version. Python exposes an immutable RGB matrix and JavaScript returns a copy of the flat RGBA pixels. Diagnostics expose `weakest_margin` / `weakestMargin` and `damaged_codewords` / `damagedCodewords`. Ordinary symbols have a null margin. Search stops at the first verified candidate in ranked order. PNG and SVG size overrides can fail verification. Regenerate with the new scale and border to search for another mask.
+Results include version, mask, error correction, module count, validation attempts and algorithm version. Python exposes an immutable RGB matrix and JavaScript returns a copy of the flat RGBA pixels. Diagnostics expose `weakest_margin` / `weakestMargin` and `damaged_codewords` / `damagedCodewords`. The nominal margin uses cutoff 128. See `minimum_reserve` / `minimumReserve` for the worst of all three cutoffs, `alignment_changes` / `alignmentChanges` for changed alignment modules at 128, and `encoding_recovered` / `encodingRecovered` for fallback use. Ordinary symbols have null margins.
+
+For screens, `recommended_pixels` / `recommendedPixels` gives the width at four pixels per module and `preferred_pixels` / `preferredPixels` gives six. Both include the border. Use `pixels_per_module(width, height)` / `pixelsPerModule(width, height)` to check a square fitted into a pixel rectangle. Test the final placement at the intended distance.
+
+Search stops at the first verified candidate in ranked order. PNG and SVG size overrides can fail verification. Regenerate with the new scale and border to search for another mask.
 
 ### Selection and editable files
 
-Selection 0.7 prioritizes the weakest correction block, then fewer damaged codewords, then the lowest mask number. Both libraries write and read [editable design format 1](specification/design.md). The format describes how to store settings. The algorithm version records how the QR grid was selected.
+Selection 0.8 prioritizes the weakest correction block, then fewer damaged codewords, then stream order for fallback ties, then the lowest mask number. Both libraries write and read [editable design format 1](specification/design.md). The format describes how to store settings. The algorithm version records how the QR grid was selected.
 
 The [internal bitmap format](specification/bitmap.md) is versioned independently of Tiny5. See [JSON, PCF and binary benchmarks](experiments/bitmap-formats.md).
