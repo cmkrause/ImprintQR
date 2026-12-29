@@ -1,5 +1,7 @@
 # ImprintQR next steps
 
+[4J.1–3](experiments/variants/) compared 164 archived QR destinations and 24 public campaign links. Keep successful 0.7 grids. Next prototype a deterministic ASCII fallback only for explicit maximum-version failures, with unchanged correction floors and export validation. Test on new domains and real version limits. Offer sizing diagnostics separately. Reserve-driven version growth and unrestricted encoding swaps lost existing reads. Phone and paper validation remain outstanding.
+
 [4I.6](experiments/refinements/) replayed sizing and on-demand retries and matched all 16 clean misses to controls. Physical testing remains deferred. Prototype border-aware sizing first, then up to two reserve-preserving alternatives on explicit request. Retain selection 0.7. Freeze any proposed default change before fresh independent evaluation.
 
 [4I.5](experiments/confirmation/) used seed 492711. For 4I.6 compare the 16 clean Google misses and matched controls on phones, screens and paper, plus representative successes. Separate targeted diagnosis from estimates on an unselected sample. Prioritize long links, orientation and physical module size. Use a new independent sample after any future tuning.
