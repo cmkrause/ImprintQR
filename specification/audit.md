@@ -4,7 +4,7 @@
 
 Compared the August 17 Python generator with Studio revision cfcf8c4. The attendance application, forms, batch jobs, templates and desktop dependencies are excluded from this project.
 
-| Decision | Original Python | Original Studio | Current behavior |
+| Decision | Original Python | Original Studio | Behavior at the initial refactor |
 |---|---|---|---|
 | Font | Bundled Tiny5 with download fallback | Relative fetch | Identical BDF, packaged locally and embedded at JS build time |
 | Search start | Version 1 | First geometric fit | First geometric fit |

@@ -1,5 +1,7 @@
 # ImprintQR algorithm • selection specification 0.8
 
+Selection 0.8 keeps the 0.7 search in steps 1–7 and adds the constrained fallback in step 8. The selection revision is independent of the package version and [editable design format](design.md). See the [development checks](../experiments/external/selection08.md) and [independent validation](../experiments/holdout/).
+
 ## Inputs and layout
 
 Accept a nonblank payload, optionally one or more nonblank lines of supported Tiny5 characters, and one RGB color per line. Use #RRGGBB for portable colors. The payload is preserved verbatim. Each line is a separate string. Reject unsupported glyphs and invalid backgrounds.
@@ -29,7 +31,7 @@ Export checks re-read the serialized PNG or reconstruct the generated SVG paths 
 
 ## Encoding policy
 
-Both libraries default to a single UTF-8 byte segment. When any payload byte exceeds 127, prepend ECI mode 0111 and assignment 26 as eight bits before the byte-mode header. Include those 12 bits when testing capacity. Keep ASCII unchanged. Preserve the supplied code points without normalization. This aligns the source grid at fixed version, correction level and mask. Some readers may ignore ECI or fail to decode it. Choose `encoding` of `auto` for encoder-specific segmentation (Segno in Python and qrcode in JavaScript), which can improve numeric capacity.
+In default byte mode, both libraries begin with one UTF-8 byte segment. Only the fallback in step 8 may replace it with multiple segments or a different mode. When any payload byte exceeds 127, prepend ECI mode 0111 and assignment 26 as eight bits before the byte-mode header. Include those 12 bits when testing capacity. Keep ASCII unchanged. Preserve the supplied code points without normalization. To reproduce the source grid, match the segment sequence as well as the version, correction level and mask. Some readers may ignore ECI or fail to decode it. Choose `encoding` of `auto` for encoder-specific segmentation (Segno in Python and qrcode in JavaScript), which can improve numeric capacity.
 
 ### Alternate streams
 

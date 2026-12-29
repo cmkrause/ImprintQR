@@ -2,6 +2,10 @@
 
 [4J.6](experiments/holdout/) passed the independent utility check. Keep selection 0.8 frozen. Both SDKs read all 499 available designs, including seven recoveries. Move to the randomized 4J.7 physical pilot. Consider an optional width suggestion after a constrained failure.
 
+## Historical decisions
+
+These entries preserve the recommendations made at each stage. The current plan is above.
+
 [4J.5](experiments/external/selection08.md) implemented selection 0.8. Both libraries preserved 376 prior designs and recovered 28 selected ceiling failures. Proceed to 4J.6 with new domains, realistic constraints and mobile SDKs. Keep 4J.7 for physical testing.
 
 [4J.4](experiments/external/) reproduced 58,047 of 58,048 external outcomes and froze the [acceptance plan](experiments/external/ACCEPTANCE.md). Proceed to 4J.5 with a failure-only ASCII fallback for explicit maximum-version constraints and independent sizing diagnostics. Preserve all 376 successful grids. Use [the 28 constrained cases](experiments/external/baseline.csv) for development, then new domains and mobile SDKs for 4J.6. Keep the field pilot separate. No further default ranking sweep.

@@ -72,19 +72,31 @@ Both functions accept an optional canvas first, a string payload, then an option
 
 Lettered calls support `colors`, `background` and `encoding`. JavaScript also supports `onProgress`. Use Python `box_size` and `border` or JavaScript `scale` and `margin` (integer defaults 16 and 4, minimums 1 and 4). Unsupported lettering options raise an exception or reject the Promise. These include fixed versions, correction levels, masks, exact image widths and custom module styling. Remove those constraints to allow automatic selection. Empty lettering is invalid.
 
-## Development
+## What changed in selection 0.8
 
-[Selection 0.8](specification/algorithm.md) reserves at least one correctable codeword per block at three brightness thresholds for text designs. Each library verifies with its own decoder at several scales and rechecks PNG and SVG exports at the requested size. If a grid fails, recovery may add up to three versions within your limits. Each adds four modules per side. Keep the module size constant to preserve physical lettering size. Use a maximum version when space is limited. If a lettered ASCII payload still fails in byte mode under a version ceiling below 40, the generator can try up to five alternate segmentations at that ceiling. It preserves the exact destination, lettering and correction floor. Generation fails explicitly if no verified candidate fits. [Development results](experiments/resilience/production.md) cover software checks only. Test real displays and prints before distribution.
+ImprintQR keeps the first verified result from the 0.7 search. If a lettered design fails in the default byte mode, 0.8 can try up to five other ways to divide the same ASCII destination into QR segments. This changes the pattern while keeping the destination, lettering and correction floor intact. The retry runs only at a requested maximum version below 40 and stays within the [existing search limits](specification/algorithm.md#selection-and-verification). Plain codes, non-ASCII destinations and `auto` encoding skip it.
+
+For a limited display area, set `max_version` in Python or `maxVersion` in JavaScript when calling `generate()`. New Studio designs use the default ceiling of 40. Studio honors a lower ceiling saved in an imported design. See the [Python example](python/README.md#constrained-designs) and [JavaScript example](javascript/README.md#constrained-designs).
+
+### Validation
+
+Lettered designs must retain at least one correctable codeword per block at three brightness thresholds. Each library checks the destination at multiple scales and verifies PNG and SVG exports at the requested size. The initial search can try up to three larger versions after a clean baseline read, within your limits. Each version adds four modules per side.
+
+In the [independent campus test](experiments/holdout/), both libraries preserved all 492 previously successful grids and recovered 7 of the 108 rejected requests. The other 101 requests could not produce a verified design within their assigned limits. Apple Vision and Google ML Kit each read all 499 generated designs exactly, upright and rotated 180° at four pixels per module. Test the final display or print at the intended distance. Physical validation is still pending.
+
+The earlier [development checks](experiments/external/selection08.md) used 376 previous successes and 28 selected recovery cases. The [next steps](NEXT_STEPS.md) describe the physical pilot.
+
+## Development
 
 - To run browser compatibility checks after building, install Playwright with `python -m pip install playwright`, run `python -m playwright install chromium`, then `python javascript/browser_test.py` and `python javascript/interop_test.py`.
 - [Specification](specification/algorithm.md) covers layout, candidate search and validation.
-- [Audit](specification/audit.md) explains why outputs can differ.
+- [Initial audit](specification/audit.md) records differences between the original implementations.
 - [Shared cases](test-vectors/cases.json) drive both test suites. After installation and build, run `npm test` and `python -m unittest discover -s python/tests`.
 - [Python](python/src/imprintqr), [TypeScript](javascript/src) and [Studio](website) contain the implementations.
 
 Inspired by [Aaron Parecki’s Vanity-QRCODE project](https://aaronparecki.com/2015/10/05/12/fun-with-qr-codes). [Tiny5](https://github.com/Gissio/font_Tiny5) is bundled under the [SIL Open Font License](assets/fonts/Tiny5/OFL.txt). Original ImprintQR code is available under the [MIT License](LICENSE), copyright © 2026 Christopher Krause. Bundled components retain their [third-party licenses](THIRD_PARTY_NOTICES.md). Keep the notices with redistributed builds.
 
-See the [independent 1,000-payload confirmation](experiments/confirmation/), [learned mask comparison](experiments/prediction/), [mask ranking and validator study](experiments/ranking/), [mask and version trials](experiments/alternatives/), [alignment and incorrect-read investigation](experiments/alignment/), [density and sizing study](experiments/density/), [mask and blur comparison](experiments/mask-blur/), [Apple Vision and Google ML Kit study](experiments/mobile/), [1,000-pair reliability study](experiments/paired/), [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.md).
+Earlier studies include the [independent 1,000-payload confirmation](experiments/confirmation/), [learned mask comparison](experiments/prediction/), [mask ranking and validator study](experiments/ranking/), [mask and version trials](experiments/alternatives/), [alignment and incorrect-read investigation](experiments/alignment/), [density and sizing study](experiments/density/), [mask and blur comparison](experiments/mask-blur/), [Apple Vision and Google ML Kit study](experiments/mobile/), [1,000-pair reliability study](experiments/paired/), [expanded benchmark](experiments/sweep.md) and [next steps](NEXT_STEPS.md).
 
 ## Editable designs
 
