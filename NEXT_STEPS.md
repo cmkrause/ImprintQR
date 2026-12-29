@@ -1,5 +1,7 @@
 # ImprintQR next steps
 
+[4J.4](experiments/external/) reproduced 58,047 of 58,048 external outcomes and froze the [acceptance plan](experiments/external/ACCEPTANCE.md). Proceed to 4J.5 with a failure-only ASCII fallback for explicit maximum-version constraints and independent sizing diagnostics. Preserve all 376 successful grids. Use [the 28 constrained cases](experiments/external/baseline.csv) for development, then new domains and mobile SDKs for 4J.6. Keep the field pilot separate. No further default ranking sweep.
+
 [4J.1–3](experiments/variants/) compared 164 archived QR destinations and 24 public campaign links. Keep successful 0.7 grids. Next prototype a deterministic ASCII fallback only for explicit maximum-version failures, with unchanged correction floors and export validation. Test on new domains and real version limits. Offer sizing diagnostics separately. Reserve-driven version growth and unrestricted encoding swaps lost existing reads. Phone and paper validation remain outstanding.
 
 [4I.6](experiments/refinements/) replayed sizing and on-demand retries and matched all 16 clean misses to controls. Physical testing remains deferred. Prototype border-aware sizing first, then up to two reserve-preserving alternatives on explicit request. Retain selection 0.7. Freeze any proposed default change before fresh independent evaluation.
